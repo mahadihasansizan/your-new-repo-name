@@ -47,7 +47,7 @@ export function mapMetaToProduct(product: WooProduct): WooProduct {
   return product;
 }
 
-const FALLBACK_CURRENCY_SYMBOL = "$";
+const FALLBACK_CURRENCY_SYMBOL = "৳";
 let cachedCurrencySymbol: string | null = null;
 let cachedCurrencyCode: string | null = null;
 
@@ -164,7 +164,7 @@ export const getCurrencySymbolAsync = async (forceRefresh: boolean = false): Pro
   try {
     const ctx = await getStoreContext(forceRefresh);
 
-    // Resolve symbol: Map(code) -> ctx.symbol -> ctx.code -> fallback
+    // Resolve symbol: Use CURRENCY_SYMBOLS mapping for consistency
     let symbol = FALLBACK_CURRENCY_SYMBOL;
 
     if (ctx.currency) {
@@ -180,8 +180,7 @@ export const getCurrencySymbolAsync = async (forceRefresh: boolean = false): Pro
       symbol = ctx.currency_symbol;
     }
 
-    const finalSymbol = symbol.endsWith(' ') ? symbol : `${symbol} `;
-    setCurrencySymbol(finalSymbol);
+    setCurrencySymbol(symbol);
     return cachedCurrencySymbol || FALLBACK_CURRENCY_SYMBOL;
   } catch (error) {
     console.warn('Failed to load currency from WooCommerce:', error);

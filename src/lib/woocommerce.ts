@@ -534,12 +534,12 @@ const parseDefaultCountrySetting = (value?: string): { country: string; state?: 
 
 const resolveCurrencySymbol = (currencyCode?: string): string => {
   const upper = (currencyCode || '').toUpperCase();
-  if (upper === 'BDT') return 'BDT ';
+  if (upper === 'BDT') return '৳';
   if (upper === 'USD') return '$';
-  if (upper === 'EUR') return 'EUR ';
-  if (upper === 'GBP') return 'GBP ';
-  if (upper === 'INR') return 'INR ';
-  return upper || 'BDT';
+  if (upper === 'EUR') return '€';
+  if (upper === 'GBP') return '£';
+  if (upper === 'INR') return '₹';
+  return upper || '৳';
 };
 
 export const getCountries = async (forceRefresh: boolean = false): Promise<WooCountry[]> => {

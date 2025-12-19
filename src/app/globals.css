@@ -3,46 +3,46 @@
 @tailwind utilities;
 
 :root {
-  --background: 240 10% 98%;
-  --foreground: 240 10% 15%;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
 
   --card: 0 0% 100%;
-  --card-foreground: 240 10% 15%;
+  --card-foreground: 0 0% 0%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 15%;
+  --popover-foreground: 0 0% 0%;
 
-  --primary: 171 48% 32%;
+  --primary: 25 24% 61%;
   --primary-foreground: 0 0% 100%;
-  --primary-glow: 171 48% 44%;
+  --primary-glow: 25 24% 51%;
 
-  --secondary: 38 94% 57%;
-  --secondary-foreground: 0 0% 100%;
+  --secondary: 25 24% 80%;
+  --secondary-foreground: 0 0% 0%;
 
-  --muted: 240 5% 96%;
-  --muted-foreground: 240 4% 46%;
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 30%;
 
-  --accent: 9 79% 54%;
-  --accent-foreground: 240 10% 15%;
+  --accent: 25 24% 80%;
+  --accent-foreground: 0 0% 0%;
 
-  --anime-blue: 210 100% 60%;
-  --anime-pink: 320 100% 75%;
-  --anime-purple: 280 100% 70%;
-  --anime-yellow: 45 100% 60%;
+  --anime-blue: 25 28% 50%;
+  --anime-pink: 25 28% 55%;
+  --anime-purple: 25 28% 45%;
+  --anime-yellow: 25 28% 60%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 240 6% 60%;
-  --input: 240 6% 60%;
-  --ring: 171 48% 32%;
+  --border: 25 28% 70%;
+  --input: 25 28% 70%;
+  --ring: 25 28% 35%;
 
   --radius: 0.75rem;
 
   --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-glow)));
-  --gradient-anime: linear-gradient(135deg, hsl(var(--accent)), hsl(var(--anime-purple)));
-  --gradient-energy: linear-gradient(90deg, hsl(var(--anime-blue)), hsl(var(--accent)));
-  --gradient-hero: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--anime-purple)) 100%);
+  --gradient-anime: linear-gradient(135deg, hsl(var(--accent)), hsl(var(--primary)));
+  --gradient-energy: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)));
+  --gradient-hero: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
 
   --shadow-anime: 0 10px 30px -5px hsl(var(--primary) / 0.3);
   --shadow-glow: 0 0 30px hsl(var(--primary-glow) / 0.4);
@@ -62,43 +62,43 @@
 }
 
 .dark {
-  --background: 240 10% 8%;
-  --foreground: 240 5% 95%;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
 
-  --card: 240 10% 10%;
-  --card-foreground: 240 5% 95%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
 
-  --popover: 240 10% 10%;
-  --popover-foreground: 240 5% 95%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
 
-  --primary: 171 48% 32%;
+  --primary: 25 24% 61%;
   --primary-foreground: 0 0% 100%;
-  --primary-glow: 171 48% 44%;
+  --primary-glow: 25 24% 51%;
 
-  --secondary: 38 94% 57%;
-  --secondary-foreground: 0 0% 100%;
+  --secondary: 25 24% 80%;
+  --secondary-foreground: 0 0% 0%;
 
-  --muted: 240 4% 16%;
-  --muted-foreground: 240 5% 65%;
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 30%;
 
-  --accent: 9 79% 54%;
-  --accent-foreground: 240 10% 15%;
+  --accent: 25 24% 80%;
+  --accent-foreground: 0 0% 0%;
 
   --destructive: 0 62% 30%;
-  --destructive-foreground: 240 5% 95%;
+  --destructive-foreground: 25 28% 90%;
 
-  --border: 0 0% 18%;
-  --input: 240 4% 16%;
-  --ring: 171 48% 32%;
+  --border: 25 28% 25%;
+  --input: 25 28% 20%;
+  --ring: 25 28% 35%;
 
-  --sidebar-background: 240 5.9% 10%;
-  --sidebar-foreground: 240 4.8% 95.9%;
-  --sidebar-primary: 224.3 76.3% 48%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 240 3.7% 15.9%;
-  --sidebar-accent-foreground: 240 4.8% 95.9%;
-  --sidebar-border: 240 3.7% 15.9%;
-  --sidebar-ring: 217.2 91.2% 59.8%;
+  --sidebar-background: 25 28% 12%;
+  --sidebar-foreground: 25 28% 85%;
+  --sidebar-primary: 25 28% 40%;
+  --sidebar-primary-foreground: 25 28% 95%;
+  --sidebar-accent: 25 28% 25%;
+  --sidebar-accent-foreground: 25 28% 85%;
+  --sidebar-border: 25 28% 25%;
+  --sidebar-ring: 25 28% 50%;
 }
 
 @layer base {
@@ -109,7 +109,7 @@
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: var(--font-archivo), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-family: var(--font-quattrocento-sans), "Quattrocento Sans", -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   }
 
   :lang(bn),
@@ -164,6 +164,30 @@
   ::-webkit-scrollbar-track { background: hsl(var(--muted)); }
   ::-webkit-scrollbar-thumb { background: hsl(var(--primary)); border-radius: 999px; }
   ::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / 0.8); }
+
+  .quattrocento-sans-regular {
+    font-family: "Quattrocento Sans", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+  }
+
+  .quattrocento-sans-bold {
+    font-family: "Quattrocento Sans", sans-serif;
+    font-weight: 700;
+    font-style: normal;
+  }
+
+  .quattrocento-sans-regular-italic {
+    font-family: "Quattrocento Sans", sans-serif;
+    font-weight: 400;
+    font-style: italic;
+  }
+
+  .quattrocento-sans-bold-italic {
+    font-family: "Quattrocento Sans", sans-serif;
+    font-weight: 700;
+    font-style: italic;
+  }
 }
 
 #nprogress {

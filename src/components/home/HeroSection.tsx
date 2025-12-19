@@ -16,9 +16,9 @@ const HeroSection = () => {
           className="group block w-full h-full"
         >
           <Image
-            src={`${WP_BASE_URL}/wp-content/uploads/2025/08/Kitchenhero-banner-1400-x-500-px.jpg`}
+            src="https://honeydew-cod-572934.hostingersite.com/wp-content/uploads/2025/12/homepagebanner-scaled.jpg"
             alt={`${siteName} banner`}
-            className="w-full h-full object-cover transition-transform duration-700"
+            className="w-full h-full object-cover transition-transform duration-700 px-2 py-8"
             fill
             sizes="(max-width: 768px) 100vw, 1400px"
             unoptimized

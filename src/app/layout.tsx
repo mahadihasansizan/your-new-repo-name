@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Tiro_Bangla } from "next/font/google";
+import { Archivo, Tiro_Bangla, Quattrocento_Sans } from "next/font/google";
 import Providers from "./providers";
 import "./globals.css";
 import Header from "@/components/layout/Header";
@@ -28,6 +28,14 @@ const tiroBangla = Tiro_Bangla({
   weight: ["400"],
 });
 
+const quattrocentoSans = Quattrocento_Sans({
+  variable: "--font-quattrocento-sans",
+  subsets: ["latin"],
+  display: "swap",
+  preload: true,
+  weight: ["400", "700"],
+});
+
 export const metadata: Metadata = {
   title: "KitchenHero",
   description: "High-quality WooCommerce products built for Next.js",
@@ -41,7 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${tiroBangla.variable}`}
+      className={`${archivo.variable} ${tiroBangla.variable} ${quattrocentoSans.variable}`}
     >
       <body className="antialiased bg-background text-foreground">
         <NextTopLoader
