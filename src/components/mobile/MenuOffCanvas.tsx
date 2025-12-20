@@ -59,9 +59,9 @@ const MenuOffCanvas = ({ isOpen, onClose }: MenuOffCanvasProps) => {
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="bottom" className="h-[80vh] rounded-t-2xl">
+      <SheetContent side="bottom" className="h-[80vh] rounded-t-2xl p-5">
         {/* Handle indicator for bottom sheet */}
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300 rounded-full" />
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-300 rounded-full " />
         <SheetHeader className="mb-6 mt-4">
           <SheetTitle>Menu</SheetTitle>
           <SheetDescription className="sr-only">Navigation menu with categories and pages</SheetDescription>

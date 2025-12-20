@@ -142,15 +142,15 @@ export default function FilterOffCanvas({
         }}
       >
         {/* Header - fixed at top */}
-        <div className="flex items-center justify-between px-5 py-4 border-b flex-shrink-0">
-          <h2 className="text-lg font-semibold">Filters</h2>
-          <button onClick={onClose} aria-label="Close" className="text-xl text-gray-500 hover:text-primary">
+        <div className="flex items-center justify-between px-6 py-4 border-b flex-shrink-0 bg-primary">
+          <h2 className="text-lg font-semibold text-white">Filters</h2>
+          <button onClick={onClose} aria-label="Close" className="text-2xl text-white hover:text-gray-200 transition-colors">
             ×
           </button>
         </div>
 
         {/* Scrollable content area - with padding-bottom for fixed buttons */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-8" style={{ paddingBottom: '100px' }}>
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-8" style={{ paddingBottom: '120px' }}>
           {/* Price Range */}
           <section>
             <h3 className="font-semibold mb-2">Price Range</h3>
@@ -227,11 +227,11 @@ export default function FilterOffCanvas({
         </div>
 
         {/* Fixed buttons at bottom - above MobileBottomMenu */}
-        <div className="absolute bottom-0 left-0 right-0 flex gap-3 px-5 py-4 border-t bg-white shadow-lg" style={{ zIndex: 1000000 }}>
+        <div className="absolute bottom-0 left-0 right-0 flex gap-3 px-6 py-4 border-t bg-white shadow-lg" style={{ zIndex: 1000000 }}>
           <Button variant="outline" className="flex-1 h-11" onClick={handleReset}>
             Reset
           </Button>
-          <Button className="flex-1 h-11" onClick={handleApply}>
+          <Button className="flex-1 h-11 bg-primary hover:bg-primary/90" onClick={handleApply}>
             Apply
           </Button>
         </div>

@@ -102,7 +102,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[80%] max-w-[80%] sm:max-w-[600px]">
+      <DialogContent className="w-[80%] max-w-[80%] sm:max-w-[600px] rounded-lg">
         <DialogHeader className="text-left">
           <DialogTitle className="text-left">Welcome</DialogTitle>
           <DialogDescription className="text-left">Login to your account or create a new one</DialogDescription>

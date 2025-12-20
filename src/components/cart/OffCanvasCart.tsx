@@ -111,7 +111,7 @@ const OffCanvasCart = () => {
                 <Dialog.Panel className="pointer-events-auto w-[80vw] max-w-md z-[999999]">
                   <div className="flex h-full flex-col overflow-y-scroll bg-white shadow-xl">
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-6 sm:px-6 bg-gradient-primary text-white">
+                    <div className="flex items-center justify-between px-4 py-6 sm:px-6 bg-primary text-white">
                       <Dialog.Title className="text-lg font-medium">Shopping Cart</Dialog.Title>
                       <button
                         type="button"
@@ -202,7 +202,7 @@ const OffCanvasCart = () => {
                                     <div className="mt-1 text-xs text-gray-400">
                                       {Object.entries(item.attributes).map(([key, value]) => (
                                         <span key={key} className="mr-2">
-                                          {key}: {String(value)}
+                                          {key.replace(/^pa_/, '').replace(/[-_]/g, ' ')}: {String(value)}
                                         </span>
                                       ))}
                                     </div>

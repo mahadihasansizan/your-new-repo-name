@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { HomeIcon, Bars3Icon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { HomeIcon, Bars3Icon, HeartIcon } from '@heroicons/react/24/outline';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import MenuOffCanvas from './MenuOffCanvas';
-import SearchOffCanvas from './SearchOffCanvas'; // Added import for SearchOffCanvas
+import { useWishlist } from '@/context/WishlistContext';
 import { Capacitor } from '@capacitor/core';
 
 // Custom WhatsApp Icon Component
@@ -24,7 +25,8 @@ const MobileBottomMenu = () => {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false); // Added state for search offcanvas
+  const { wishlist } = useWishlist();
+  const wishlistCount = wishlist.length;
 
   // Updated condition to include Index, FAQ, and Contact pages
   const isShopPage = pathname === '/all-products' ||
@@ -71,10 +73,20 @@ const MobileBottomMenu = () => {
           <Button
             variant="ghost"
             className="flex flex-col items-center py-3 px-2 transition-colors duration-200 hover:bg-primary/10 active:bg-primary/20"
-            onClick={() => setSearchOpen(true)}
+            onClick={() => router.push('/wishlist')}
           >
-            <MagnifyingGlassIcon className="h-5 w-5 mb-1" />
-            <span className="text-xs">Search</span>
+            <span className="relative">
+              <HeartIcon className="h-5 w-5 mb-1" />
+              {wishlistCount > 0 && (
+                <Badge
+                  variant="destructive"
+                  className="absolute -top-2 -right-3 h-5 w-5 flex items-center justify-center text-[10px] p-0 bg-red-500"
+                >
+                  {wishlistCount}
+                </Badge>
+              )}
+            </span>
+            <span className="text-xs">Wishlist</span>
           </Button>
 
           <Button
@@ -91,11 +103,6 @@ const MobileBottomMenu = () => {
       <MenuOffCanvas
         isOpen={menuOpen}
         onClose={() => setMenuOpen(false)}
-      />
-
-      <SearchOffCanvas
-        isOpen={searchOpen}
-        onClose={() => setSearchOpen(false)}
       />
     </>
   );

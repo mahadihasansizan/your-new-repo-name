@@ -2,7 +2,6 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { WP_BASE_URL } from '@/lib/config';
 import { useSiteName } from '@/hooks/useSiteInfo';
 
 const HeroSection = () => {
@@ -18,7 +17,7 @@ const HeroSection = () => {
           <Image
             src="https://honeydew-cod-572934.hostingersite.com/wp-content/uploads/2025/12/homepagebanner-scaled.jpg"
             alt={`${siteName} banner`}
-            className="w-full h-full object-cover transition-transform duration-700 px-2 py-8"
+            className="w-full h-full object-cover transition-transform duration-700 px-2 py-2 rounded-2xl"
             fill
             sizes="(max-width: 768px) 100vw, 1400px"
             unoptimized

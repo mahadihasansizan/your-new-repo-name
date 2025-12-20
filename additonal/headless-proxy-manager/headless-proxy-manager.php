@@ -591,11 +591,50 @@
             
             // Ensure URL doesn't have trailing slash
             $store_base_url = rtrim($store_base_url, '/');
+
+            // Expose WooCommerce country configuration so headless clients can avoid loading unused countries.
+            $allowed_countries = array();
+            $shipping_countries = array();
+            $default_country_setting = get_option('woocommerce_default_country', '');
+            $default_parts = explode(':', (string) $default_country_setting);
+            $default_country = $default_parts[0] ?? '';
+            $default_state = $default_parts[1] ?? '';
+
+            if (class_exists('WC_Countries')) {
+                $wc_countries = null;
+                if (function_exists('WC') && WC() && isset(WC()->countries) && WC()->countries) {
+                    $wc_countries = WC()->countries;
+                } else {
+                    $wc_countries = new WC_Countries();
+                }
+
+                if ($wc_countries) {
+                    $allowed_map = $wc_countries->get_allowed_countries();
+                    foreach ((array) $allowed_map as $code => $name) {
+                        $allowed_countries[] = array(
+                            'code' => (string) $code,
+                            'name' => (string) $name,
+                        );
+                    }
+
+                    $shipping_map = $wc_countries->get_shipping_countries();
+                    foreach ((array) $shipping_map as $code => $name) {
+                        $shipping_countries[] = array(
+                            'code' => (string) $code,
+                            'name' => (string) $name,
+                        );
+                    }
+                }
+            }
             
             return array(
                 'site_name' => $site_name,
                 'store_base_url' => $store_base_url,
                 'site_url' => home_url(),
+                'default_country' => $default_country,
+                'default_state' => $default_state,
+                'allowed_countries' => $allowed_countries,
+                'shipping_countries' => $shipping_countries,
             );
         }
 
@@ -2052,6 +2091,8 @@
                 if (empty($endpoint)) {
                     return new WP_Error('missing_endpoint', __('Endpoint parameter is required', $this->text_domain), array('status' => 400));
                 }
+                // Normalize for consistent matching/caching (always leading slash, no trailing slash)
+                $endpoint = '/' . trim($endpoint, '/');
                 
                 $params = is_array($params) ? $params : array();
                 $method = strtoupper($method ?: 'GET');
@@ -2079,9 +2120,16 @@
                 $wc_api_url = $this->build_wc_url($endpoint);
                 
                 // Optimize: Add field filtering for products list endpoint to reduce payload
-                // Only filter for list endpoints, not single product detail pages (e.g., /products/123)
-                $is_products_list = (strpos($endpoint, '/products') === 0 && preg_match('#^/products/\d+$#', $endpoint) === 0);
-                if ($is_products_list && empty($params['_fields'])) {
+                // Only apply to the main products index endpoint (/products).
+                // IMPORTANT: Do NOT apply to nested endpoints like /products/{id}/variations, otherwise variation fields
+                // (notably `image`) get filtered out and the frontend cannot show variation images.
+                $is_products_index = ($endpoint === '/products');
+                $is_single_product = preg_match('#^/products/\d+$#', $endpoint) === 1;
+                // If this /products request is effectively a "detail" lookup (e.g. by slug or include),
+                // do not apply a reduced field set; the product page needs `description` and `short_description`.
+                $is_detail_lookup = !empty($params['slug']) || !empty($params['include']) || !empty($params['sku']);
+
+                if ($is_products_index && empty($params['_fields']) && !$is_detail_lookup) {
                     // Only return essential fields for list views (not single product detail)
                     $params['_fields'] = 'id,name,slug,permalink,type,status,featured,price,regular_price,sale_price,price_html,on_sale,images,categories,tags,average_rating,rating_count,stock_status,sku,meta_data';
                 }
@@ -2098,7 +2146,6 @@
                 $is_search = !empty($params['search']);
                 $search_term = $is_search ? sanitize_text_field($params['search'] ?? '') : '';
                 // Search results: 5 minutes cache, List views: use configured TTL (default 15s), Single product: shorter cache
-                $is_single_product = preg_match('#^/products/\d+$#', $endpoint) === 1;
                 if ($is_search) {
                     $cache_ttl = 300; // 5 minutes for search
                 } elseif ($is_single_product) {
@@ -2121,7 +2168,7 @@
                     }
                 }
                 // Optimize: For search queries, use custom name-only search via WP_Query
-                if ($is_search && !empty($search_term) && $is_products_list) {
+                if ($is_search && !empty($search_term) && $is_products_index) {
                     $search_results = $this->search_products_by_name_only($search_term, $params);
                     if ($search_results !== false) {
                         // Use custom search results
@@ -2195,11 +2242,16 @@
                 if ($code >= 200 && $code < 300) {
                     if ($json_error) {
                         error_log('Woo API non-JSON success for '.$endpoint.': '.substr($body,0,500));
-                        return new WP_Error('json_error', __('Invalid JSON response from WooCommerce API', $this->text_domain), array('status' => 500));
+                        $debug = array('status' => 500);
+                        if ($request->get_header('x-hpm-debug') === '1') {
+                            $debug['content_type'] = wp_remote_retrieve_header($response, 'content-type');
+                            $debug['body_head'] = substr(wp_strip_all_tags((string) $body), 0, 200);
+                        }
+                        return new WP_Error('json_error', __('Invalid JSON response from WooCommerce API', $this->text_domain), $debug);
                     }
                     
                     // Optimize: Filter out unnecessary fields if not already filtered by WooCommerce
-                    if ($is_products_list && is_array($data)) {
+                    if ($is_products_index && !$is_detail_lookup && is_array($data)) {
                         $data = $this->filter_product_fields($data, !empty($params['_fields']));
                     }
                     
@@ -2222,7 +2274,12 @@
                 } else {
                     if ($json_error) {
                         error_log('Woo API error (non-JSON) '.$code.' for '.$endpoint.': '.substr($body,0,500));
-                        return new WP_Error('api_error', __('WooCommerce API request failed: ', $this->text_domain) . $code . ' - Non-JSON response', array('status' => $code));
+                        $debug = array('status' => $code);
+                        if ($request->get_header('x-hpm-debug') === '1') {
+                            $debug['content_type'] = wp_remote_retrieve_header($response, 'content-type');
+                            $debug['body_head'] = substr(wp_strip_all_tags((string) $body), 0, 200);
+                        }
+                        return new WP_Error('api_error', __('WooCommerce API request failed: ', $this->text_domain) . $code . ' - Non-JSON response', $debug);
                     }
                     $msg = isset($data['message']) ? $data['message'] : 'Unknown error';
                     $code_name = isset($data['code']) ? $data['code'] : 'api_error';
@@ -2522,6 +2579,8 @@
 
                 $defaults = $this->get_store_defaults();
                 $shipping = $payload['shipping'] ?? array();
+                $coupon_lines = $payload['coupon_lines'] ?? array();
+
                 $destination = array(
                     'country'   => sanitize_text_field($shipping['country'] ?? $defaults['country']),
                     'state'     => sanitize_text_field($shipping['state'] ?? $defaults['state']),
@@ -2531,60 +2590,138 @@
                     'address_2' => sanitize_text_field($shipping['address_2'] ?? ''),
                 );
 
-                if (!function_exists('wc_load_cart')) {
+                // Build a temporary WooCommerce cart + customer context.
+                // Many shipping methods (free shipping, tiered rates, etc.) check WC()->cart and WC()->customer.
+                if (!function_exists('WC')) {
+                    return new WP_Error('woocommerce_missing', 'WooCommerce not loaded', array('status' => 500));
+                }
+
+                if (function_exists('wc_load_cart')) {
+                    wc_load_cart();
+                } elseif (defined('WC_ABSPATH')) {
                     include_once WC_ABSPATH . 'includes/wc-cart-functions.php';
                     include_once WC_ABSPATH . 'includes/class-wc-cart.php';
                 }
 
-                // Build package
-                $contents = array();
-                $contents_cost = 0;
-                foreach ($line_items as $idx => $item) {
-                    $pid = absint($item['product_id'] ?? 0);
-                    $vid = absint($item['variation_id'] ?? 0);
-                    $qty = max(1, absint($item['quantity'] ?? 1));
-                    if (!$pid) continue;
-                    $product = $vid ? wc_get_product($vid) : wc_get_product($pid);
-                    if (!$product) continue;
-                    $line_price = floatval($product->get_price()) * $qty;
-                    $contents_cost += $line_price;
-                    $contents[$idx] = array(
-                        'data'     => $product,
-                        'quantity' => $qty,
-                        'line_total' => $line_price,
-                    );
-                }
-
-                $packages = array(
-                    array(
-                        'contents'        => $contents,
-                        'contents_cost'   => $contents_cost,
-                        'applied_coupons' => array(),
-                        'destination'     => $destination,
-                    )
-                );
-
-                $shipping = new WC_Shipping();
-                $shipping->calculate_shipping($packages);
-                $results = $shipping->get_packages();
-                $first = $results[0]['rates'] ?? array();
+                $wc = WC();
+                $orig_customer = $wc->customer ?? null;
+                $orig_cart = $wc->cart ?? null;
 
                 $rates = array();
-                foreach ($first as $rate) {
-                    $rates[] = array(
-                        'id'          => $rate->get_id(),
-                        'method_id'   => $rate->get_method_id(),
-                        'instance_id' => $rate->get_instance_id(),
-                        'label'       => $rate->get_label(),
-                        'total'       => wc_format_decimal($rate->get_cost()),
-                        'meta_data'   => $rate->get_meta_data(),
-                    );
-                }
-
                 $selected = null;
-                if (!empty($rates)) {
-                    // Prefer the first rate returned by WooCommerce
-                    $selected = $rates[0]['id'];
+
+                try {
+                    $tmp_customer = new WC_Customer(get_current_user_id(), true);
+                    $tmp_customer->set_shipping_country($destination['country']);
+                    $tmp_customer->set_shipping_state($destination['state']);
+                    $tmp_customer->set_shipping_postcode($destination['postcode']);
+                    $tmp_customer->set_shipping_city($destination['city']);
+                    $tmp_customer->set_shipping_address($destination['address']);
+                    $tmp_customer->set_shipping_address_2($destination['address_2']);
+                    $tmp_customer->set_calculated_shipping(true);
+
+                    $tmp_cart = new WC_Cart();
+
+                    $wc->customer = $tmp_customer;
+                    $wc->cart = $tmp_cart;
+
+                    foreach ($line_items as $item) {
+                        $pid = absint($item['product_id'] ?? 0);
+                        $vid = absint($item['variation_id'] ?? 0);
+                        $qty = max(1, absint($item['quantity'] ?? 1));
+                        if (!$pid || !$qty) continue;
+
+                        $variation = array();
+                        if ($vid) {
+                            $v = wc_get_product($vid);
+                            if ($v && method_exists($v, 'get_variation_attributes')) {
+                                $variation = (array) $v->get_variation_attributes();
+                            }
+                        }
+
+                        // Note: When variation_id is provided, Woo can validate selection even if $variation is empty,
+                        // but providing variation attributes improves compatibility across plugins.
+                        $tmp_cart->add_to_cart($pid, $qty, $vid ?: 0, $variation);
+                    }
+
+                    // Apply coupon codes so shipping methods that require coupons behave like Woo checkout.
+                    if (is_array($coupon_lines)) {
+                        foreach ($coupon_lines as $c) {
+                            $code = sanitize_text_field($c['code'] ?? '');
+                            if ($code !== '' && method_exists($tmp_cart, 'add_discount')) {
+                                $tmp_cart->add_discount($code);
+                            }
+                        }
+                    }
+
+                    // Calculate totals so shipping methods that use cart subtotal/discounts have correct values.
+                    $tmp_cart->calculate_totals();
+
+                    $packages = $tmp_cart->get_shipping_packages();
+                    if (empty($packages) || !is_array($packages)) {
+                        return array('rates' => array(), 'selected_rate_id' => null);
+                    }
+
+                    // Ensure destination fields are present in the exact keys used by various shipping plugins.
+                    foreach ($packages as &$package) {
+                        if (!isset($package['destination']) || !is_array($package['destination'])) {
+                            $package['destination'] = array();
+                        }
+                        $package['destination'] = array_merge($package['destination'], array(
+                            'country'   => $destination['country'],
+                            'state'     => $destination['state'],
+                            'postcode'  => $destination['postcode'],
+                            'city'      => $destination['city'],
+                            // Woo core uses `address`, some plugins use `address_1`.
+                            'address'   => $destination['address'],
+                            'address_1' => $destination['address'],
+                            'address_2' => $destination['address_2'],
+                        ));
+                    }
+                    unset($package);
+
+                    $wc_shipping = method_exists($wc, 'shipping') ? $wc->shipping() : null;
+                    if (!$wc_shipping || !method_exists($wc_shipping, 'calculate_shipping')) {
+                        $wc_shipping = new WC_Shipping();
+                    }
+
+                    $wc_shipping->calculate_shipping($packages);
+                    $results = method_exists($wc_shipping, 'get_packages') ? $wc_shipping->get_packages() : $packages;
+
+                    $first_rates = $results[0]['rates'] ?? array();
+                    foreach ($first_rates as $rate) {
+                        $rates[] = array(
+                            'id'          => $rate->get_id(),
+                            'method_id'   => $rate->get_method_id(),
+                            'instance_id' => $rate->get_instance_id(),
+                            'label'       => $rate->get_label(),
+                            'total'       => (float) $rate->get_cost(),
+                            'meta_data'   => $rate->get_meta_data(),
+                            'currency'    => get_woocommerce_currency(),
+                        );
+                    }
+
+                    if (!empty($rates)) {
+                        // Prefer free shipping if available, otherwise choose the cheapest rate.
+                        $free = array_values(array_filter($rates, function($r) {
+                            return !empty($r['method_id']) && $r['method_id'] === 'free_shipping';
+                        }));
+                        if (!empty($free)) {
+                            $selected = $free[0]['id'];
+                        } else {
+                            $sorted = $rates;
+                            usort($sorted, function($a, $b) {
+                                return (float) $a['total'] <=> (float) $b['total'];
+                            });
+                            $selected = $sorted[0]['id'];
+                        }
+                    }
+                } finally {
+                    // Restore globals to avoid leaking state across requests.
+                    if ($wc) {
+                        $wc->cart = $orig_cart;
+                        $wc->customer = $orig_customer;
+                    }
                 }
 
                 $this->log_request('/calculate-shipping', 'POST', 200, $_SERVER['REMOTE_ADDR'], microtime(true) - $start_time);
@@ -3738,6 +3875,33 @@
             $response->data['layout_order'] = (int) get_post_meta($object->get_id(), 'layout_order', true);
             $response->data['recommendation'] = (string) get_post_meta($object->get_id(), 'recommendation', true);
             $response->data['description_title'] = (string) get_post_meta($object->get_id(), 'description_title', true);
+
+            // Ensure variation image URLs include a high-resolution variant for headless clients.
+            // Some setups return a resized `image.src` which looks pixelated when displayed large.
+            if (method_exists($object, 'get_image_id')) {
+                $image_id = (int) $object->get_image_id();
+                if ($image_id) {
+                    $full  = wp_get_attachment_image_url($image_id, 'full');
+                    $large = wp_get_attachment_image_url($image_id, 'large');
+                    $thumb = wp_get_attachment_image_url($image_id, 'woocommerce_thumbnail');
+
+                    if (!isset($response->data['image']) || !is_array($response->data['image'])) {
+                        $response->data['image'] = array('id' => $image_id);
+                    }
+
+                    $img = $response->data['image'];
+
+                    // Preserve existing src as thumb_src if Woo already provided it.
+                    if (!empty($img['src']) && empty($img['thumb_src'])) {
+                        $img['thumb_src'] = $img['src'];
+                    }
+                    if ($thumb) $img['thumb_src'] = $thumb;
+                    if ($large) $img['src_large'] = $large;
+                    if ($full)  $img['src_full'] = $full;
+
+                    $response->data['image'] = $img;
+                }
+            }
             return $response;
         }
 

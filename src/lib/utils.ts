@@ -589,3 +589,24 @@ export const shouldCanonicalizeToBase = (currentPath: string, basePath: string):
   // Check if current path starts with base path (e.g., filtered category page)
   return cleanCurrent.startsWith(cleanBase);
 };
+
+/**
+ * Convert a human-readable attribute name into a WooCommerce order-item meta key.
+ * Example: "Size" -> "pa_size", "T Shirt Size" -> "pa_t-shirt-size".
+ */
+export const toWooAttributeTaxonomyKey = (key: string): string => {
+  const raw = (key || '').trim();
+  if (!raw) return '';
+
+  const lower = raw.toLowerCase();
+  if (lower.startsWith('pa_')) return lower;
+
+  const slug = lower
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’"]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return `pa_${slug || lower}`;
+};

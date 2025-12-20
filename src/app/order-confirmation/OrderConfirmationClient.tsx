@@ -491,7 +491,7 @@ const OrderConfirmationClient = () => {
                         ?.filter((meta) => meta?.key?.startsWith?.('pa_') && meta.value)
                         .map((meta) => (
                           <div key={`${meta.key}-${meta.value}`} className="capitalize">
-                            <span className="font-semibold">{meta.key?.replace('pa_', '')?.replace(/_/g, ' ')}:</span> {meta.value}
+                            <span className="font-semibold">{meta.key?.replace(/^pa_/, '')?.replace(/[-_]/g, ' ')}:</span> {meta.value}
                           </div>
                         ))}
                     </div>

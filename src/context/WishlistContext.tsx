@@ -137,8 +137,16 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
 
 export function useWishlist() {
     const context = useContext(WishlistContext);
+    
+    // Return default/fallback context if used outside provider
     if (context === undefined) {
-        throw new Error('useWishlist must be used within a WishlistProvider');
+        return {
+            wishlist: [],
+            addToWishlist: async () => {},
+            removeFromWishlist: async () => {},
+            isInWishlist: () => false,
+            isLoading: false,
+        };
     }
     return context;
 }

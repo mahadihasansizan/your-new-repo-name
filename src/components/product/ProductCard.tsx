@@ -203,9 +203,9 @@ const ProductCard = memo(({ product, className = '', hideWishlistIcon = false, p
   return (
     <div
       ref={cardRef}
-      className={`group cursor-pointer bg-white border border-gray-300 hover:border-gray-400 transition-colors rounded-lg p-4 md:p-3 ${className}`}
+      className={`group cursor-pointer bg-white border border-gray-300 hover:border-gray-400 transition-colors rounded-lg overflow-hidden p-0 md:p-0 ${className}`}
     >
-      <div className="relative overflow-hidden rounded-lg mb-2 aspect-square">
+      <div className="relative overflow-hidden rounded-t-lg mb-2 aspect-square">
         <Link href={`/product/${product.slug}`}>
           <Image
             ref={imageRef}
@@ -257,7 +257,7 @@ const ProductCard = memo(({ product, className = '', hideWishlistIcon = false, p
           </button>
         )}
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1 px-3 pb-3 rounded-b-lg">
         {renderCategoryBadge()}
         <h3 className="font-medium text-sm text-black line-clamp-2">
           <Link

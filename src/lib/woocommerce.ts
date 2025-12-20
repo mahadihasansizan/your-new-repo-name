@@ -219,6 +219,9 @@ export interface WooVariation {
     date_modified: string;
     date_modified_gmt: string;
     src: string;
+    thumb_src?: string;
+    src_large?: string;
+    src_full?: string;
     name: string;
     alt: string;
   } | null;
@@ -266,6 +269,8 @@ export interface WooStoreContext {
 // Simple caches to avoid repetitive calls while browsing checkout
 let cachedStoreContext: WooStoreContext | null = null;
 let cachedCountries: WooCountry[] | null = null;
+let cachedAllowedCountries: WooCountry[] | null = null;
+let cachedShippingCountries: WooCountry[] | null = null;
 
 // API Functions
 export const getProducts = async (params?: {
@@ -498,7 +503,64 @@ export const findCategoryBySlugBatch = async (slug: string): Promise<WooCategory
 export const getProductVariations = async (productId: number): Promise<WooVariation[]> => {
   try {
     const data = await proxyRequest(`/products/${productId}/variations`);
-    return data || [];
+    const variations: any[] = data || [];
+
+    // Normalize variation image shapes so frontend can rely on variation.image.src
+    const normalized = variations.map((v) => {
+      if (!v) return v;
+      const image = v.image;
+      if (!image) {
+        v.image = null;
+        return v;
+      }
+
+      // If image is a plain string (URL), convert to object
+      if (typeof image === 'string') {
+        v.image = { src: image };
+        return v;
+      }
+
+      // If image is an object but doesn't have `src`, try common fallbacks
+      if (typeof image === 'object') {
+        if (image.src && typeof image.src === 'string') {
+          // already good
+          return v;
+        }
+        if (image.url && typeof image.url === 'string') {
+          v.image = { ...image, src: image.url };
+          return v;
+        }
+        if (image.href && typeof image.href === 'string') {
+          v.image = { ...image, src: image.href };
+          return v;
+        }
+        // If object contains numeric keys or nested sizes, try to find first URL-like value
+        for (const key of Object.keys(image)) {
+          const val = (image as any)[key];
+          if (typeof val === 'string' && val.match(/^https?:\/\//i)) {
+            v.image = { ...image, src: val };
+            return v;
+          }
+          if (val && typeof val === 'object') {
+            // nested structure (e.g., sizes => full => url)
+            if (val.url && typeof val.url === 'string') {
+              v.image = { ...image, src: val.url };
+              return v;
+            }
+            if (val.src && typeof val.src === 'string') {
+              v.image = { ...image, src: val.src };
+              return v;
+            }
+          }
+        }
+      }
+
+      // Fallback: set null to indicate no usable image
+      v.image = null;
+      return v;
+    });
+
+    return normalized as WooVariation[];
   } catch (error) {
     console.error('Error fetching variations:', error);
     throw error;
@@ -557,6 +619,70 @@ export const getCountries = async (forceRefresh: boolean = false): Promise<WooCo
     cachedCountries = [];
     return [];
   }
+};
+
+type HpmSiteInfoCountries = {
+  allowed_countries?: WooCountry[];
+  shipping_countries?: WooCountry[];
+  default_country?: string;
+  default_state?: string;
+};
+
+let cachedSiteInfoCountries: HpmSiteInfoCountries | null = null;
+let siteInfoCountriesPromise: Promise<HpmSiteInfoCountries> | null = null;
+
+const fetchSiteInfoCountries = async (forceRefresh: boolean = false): Promise<HpmSiteInfoCountries> => {
+  if (cachedSiteInfoCountries && !forceRefresh) return cachedSiteInfoCountries;
+  if (siteInfoCountriesPromise && !forceRefresh) return siteInfoCountriesPromise;
+
+  siteInfoCountriesPromise = (async () => {
+    try {
+      const resp = await fetch(`${WP_PROXY_BASE}/site-info`, { method: 'GET' });
+      if (!resp.ok) return {};
+      const data = (await resp.json()) as HpmSiteInfoCountries;
+      cachedSiteInfoCountries = data || {};
+      return cachedSiteInfoCountries;
+    } catch {
+      cachedSiteInfoCountries = {};
+      return cachedSiteInfoCountries;
+    } finally {
+      siteInfoCountriesPromise = null;
+    }
+  })();
+
+  return siteInfoCountriesPromise;
+};
+
+export const getAllowedCountries = async (forceRefresh: boolean = false): Promise<WooCountry[]> => {
+  if (cachedAllowedCountries && !forceRefresh) return cachedAllowedCountries;
+
+  const info = await fetchSiteInfoCountries(forceRefresh);
+  const allowed = Array.isArray(info.allowed_countries) ? info.allowed_countries : [];
+  if (allowed.length) {
+    cachedAllowedCountries = allowed;
+    return allowed;
+  }
+
+  // Fallback: use the full Woo list
+  const all = await getCountries(forceRefresh);
+  cachedAllowedCountries = all;
+  return all;
+};
+
+export const getShippingCountries = async (forceRefresh: boolean = false): Promise<WooCountry[]> => {
+  if (cachedShippingCountries && !forceRefresh) return cachedShippingCountries;
+
+  const info = await fetchSiteInfoCountries(forceRefresh);
+  const shipping = Array.isArray(info.shipping_countries) ? info.shipping_countries : [];
+  if (shipping.length) {
+    cachedShippingCountries = shipping;
+    return shipping;
+  }
+
+  // If the plugin didn't return shipping countries, fall back to allowed countries (or full list).
+  const allowed = await getAllowedCountries(forceRefresh);
+  cachedShippingCountries = allowed;
+  return allowed;
 };
 
 export const getCountryStates = async (countryCode: string): Promise<WooState[]> => {
@@ -793,6 +919,7 @@ export const calculateShippingRates = async (payload: {
   shipping?: Record<string, any>;
   billing?: Record<string, any>;
   line_items: Array<{ product_id: number; variation_id?: number; quantity: number }>;
+  coupon_lines?: Array<{ code: string }>;
 }): Promise<{ rates: WooShippingRate[]; selected_rate_id?: string | null }> => {
   if (!payload?.line_items?.length) {
     return { rates: [] };

@@ -144,7 +144,12 @@ export const generateProductSchema = (
             const variantTitle = attributeLabel
               ? `${product.name} (${attributeLabel})`
               : variation.description?.trim() || `${product.name} variant`;
-            const variantImage = variation.image?.src ? [variation.image.src] : [];
+            const variantSrc =
+              (variation as any)?.image?.src_full ||
+              (variation as any)?.image?.src_large ||
+              variation.image?.src ||
+              '';
+            const variantImage = variantSrc ? [variantSrc] : [];
             const variantUrl = `${getProductCanonicalUrl(slug)}?variant=${variation.id}`;
 
             return {

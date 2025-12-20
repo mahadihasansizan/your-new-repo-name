@@ -141,6 +141,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
     [product.images]
   );
   const [sliderIndex, setSliderIndex] = useState(0);
+  const [displayImage, setDisplayImage] = useState<{ src: string; id?: number } | null>(null); // For variation images
   const nextImage = () => setSliderIndex(i => (i + 1) % images.length);
   const prevImage = () => setSliderIndex(i => (i - 1 + images.length) % images.length);
 
@@ -235,6 +236,32 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
       active = false;
     };
   }, [product.id, product.type, getVariationOrder]);
+
+  /* Update main image when variation is selected */
+  useEffect(() => {
+    if (product.type !== "variable" || selectedVariationId == null) {
+      setSliderIndex(0); // Reset to first product image if no variation selected
+      setDisplayImage(null); // Clear variation image override
+      return;
+    }
+
+    const selected = variations.find(v => v.id === selectedVariationId);
+    const bestSrc =
+      (selected as any)?.image?.src_full ||
+      (selected as any)?.image?.src_large ||
+      selected?.image?.src ||
+      '';
+
+    if (selected && bestSrc) {
+      // Always use a high-res variation image when available
+      setDisplayImage({ src: bestSrc, id: (selected as any)?.image?.id });
+      setSliderIndex(0); // Reset slider since we're showing a different image now
+    } else {
+      // No variation image, show product images
+      setDisplayImage(null);
+      setSliderIndex(0);
+    }
+  }, [selectedVariationId, variations, product.type]);
 
   const handleImagesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -761,7 +788,9 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   const renderBoxCard = (v: any) => {
     const selected = v.id === selectedVariationId;
     const title = (v as any).name?.toString().trim() || (Array.isArray(v.attributes) && v.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || "Option";
-    const imgSrc = (v.image && (v as any).image.src) || images[0]?.src || "/placeholder.svg";
+    // Properly check for variation image - must have image object with src property
+    const hasVariationImage = v.image && typeof v.image === 'object' && v.image.src && v.image.src.trim();
+    const imgSrc = hasVariationImage ? (v.image.thumb_src || v.image.src) : (images[0]?.src || "/placeholder.svg");
     const onSale = !!(v.sale_price && v.sale_price !== "" && v.sale_price !== v.regular_price);
 
     return (
@@ -781,7 +810,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
         <Image
           src={imgSrc}
           alt={title}
-          className="w-full h-32 object-cover mb-2 rounded"
+          className="w-full h-32  mb-2 rounded"
           width={300}
           height={128}
           loading="lazy"
@@ -891,9 +920,9 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
               onTouchEnd={onTouchEnd}
             >
               <Image
-                src={images[sliderIndex]?.src || '/placeholder.svg'}
+                src={displayImage?.src || images[sliderIndex]?.src || '/placeholder.svg'}
                 alt={`Product image ${sliderIndex + 1}`}
-                className="w-full h-full object-cover"
+                className="w-full h-full "
                 width={800}
                 height={800}
                 decoding="async"
@@ -990,7 +1019,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                       <Image
                         src={t.src || '/placeholder.svg'}
                         alt={`Thumbnail ${t.idx + 1}`}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full "
                         loading="lazy"
                         width={100}
                         height={100}
@@ -1007,9 +1036,9 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
             <div className="hidden md:flex flex-col">
               <div className="relative w-full aspect-square bg-white border rounded-lg overflow-hidden">
                 <Image
-                  src={images[sliderIndex]?.src || '/placeholder.svg'}
+                  src={displayImage?.src || images[sliderIndex]?.src || '/placeholder.svg'}
                   alt={`Product image ${sliderIndex + 1}`}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full "
                   width={800}
                   height={800}
                   decoding="async"
@@ -1092,7 +1121,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                         <Image
                           src={img.src || '/placeholder.svg'}
                           alt={`Thumbnail ${idx + 1}`}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full "
                           loading="lazy"
                           width={100}
                           height={100}
@@ -1308,7 +1337,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                                   <Image
                                     src={imgSrc || '/placeholder.svg'}
                                     alt={title}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full "
                                     width={64}
                                     height={64}
                                     loading="lazy"
@@ -1368,7 +1397,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                                   <Image
                                     src={imgSrc || '/placeholder.svg'}
                                     alt={title}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full "
                                     width={200}
                                     height={200}
                                     loading="lazy"
@@ -1661,7 +1690,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                                   <Image
                                     src={imgSrc}
                                     alt={`Review image ${imgIdx + 1}`}
-                                    className="w-full h-full object-cover rounded border cursor-pointer hover:opacity-90 transition-opacity"
+                                    className="w-full h-full  rounded border cursor-pointer hover:opacity-90 transition-opacity"
                                     loading="lazy"
                                     width={80}
                                     height={80}
@@ -1953,7 +1982,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                         <Image
                           src={src}
                           alt=""
-                          className="w-full h-20 object-cover rounded border"
+                          className="w-full h-20  rounded border"
                           loading="lazy"
                           width={200}
                           height={80}
@@ -2073,7 +2102,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                       <Image
                         src={imgSrc}
                         alt={`Thumbnail ${idx + 1}`}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full "
                         width={100}
                         height={100}
                         decoding="async"

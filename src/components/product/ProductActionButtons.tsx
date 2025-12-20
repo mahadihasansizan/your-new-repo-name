@@ -5,6 +5,7 @@ import { useCartStore } from '@/store/cartStore';
 import { toast as shadcnToast } from '@/components/ui/use-toast';
 import { toast } from 'sonner';
 import { pushDL, GTM_CURRENCY } from '@/lib/gtm';
+import { toWooAttributeTaxonomyKey } from '@/lib/utils';
 
 interface ProductActionButtonsProps {
   product: WooProduct;
@@ -43,15 +44,16 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
       let selectedVar: WooVariation | null = null;
       const attrs: Record<string, string> = {};
 
-      // Handle variable products
+      // Handle variable products: require a selected variation id
       if (product.type === "variable") {
-        if (!selectedVariationId) {
+        if (selectedVariationId == null) {
           toast.error("Please select the product variation you want and then add to cart");
           onScrollToVariations?.();
           return;
         }
 
-        const variation = selectedVariation || null;
+        // Prefer the full variation object when provided; otherwise create a minimal stub
+        const variation = selectedVariation || (selectedVariationId ? ({ id: selectedVariationId } as WooVariation) : null);
         if (!variation) {
           toast.error("Please select the product variation you want and then add to cart");
           onScrollToVariations?.();
@@ -59,7 +61,8 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
         }
         selectedVar = variation;
         (variation.attributes || []).forEach(a => {
-          if (a.name && a.option) attrs[a.name] = a.option;
+          const metaKey = toWooAttributeTaxonomyKey(a.name);
+          if (metaKey && a.option) attrs[metaKey] = a.option;
         });
       }
 
@@ -91,7 +94,7 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
     try {
       // Handle variable products
       if (product.type === "variable") {
-        if (!selectedVariationId) {
+        if (selectedVariationId == null) {
           shadcnToast({
             variant: "destructive",
             title: "Please select the product variation you want and then add to cart"
@@ -100,7 +103,8 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
           return;
         }
 
-        const variation = selectedVariation || null;
+        // Prefer full variation when available, otherwise create minimal stub so variation id is preserved
+        const variation = selectedVariation || (selectedVariationId ? ({ id: selectedVariationId } as WooVariation) : null);
         if (!variation) {
           shadcnToast({
             variant: "destructive",
@@ -112,7 +116,8 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
 
         const attrs: Record<string, string> = {};
         (variation.attributes || []).forEach(a => {
-          if (a.name && a.option) attrs[a.name] = a.option;
+          const metaKey = toWooAttributeTaxonomyKey(a.name);
+          if (metaKey && a.option) attrs[metaKey] = a.option;
         });
 
         // GA4 begin_checkout tracking

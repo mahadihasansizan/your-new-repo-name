@@ -14,7 +14,7 @@ import { useCartStore } from '@/store/cartStore';
 import {
   calculateShippingRates,
   createOrder,
-  getCountries,
+  getShippingCountries,
   getCountryStates,
   getDefaultCountryStates,
   getPaymentGateways,
@@ -25,7 +25,7 @@ import {
   type WooState,
   type WooStoreContext
 } from '@/lib/woocommerce';
-import { setCurrencyCode as setGlobalCurrencyCode, setCurrencySymbol as setGlobalCurrencySymbol } from '@/lib/utils';
+import { setCurrencyCode as setGlobalCurrencyCode, setCurrencySymbol as setGlobalCurrencySymbol, toWooAttributeTaxonomyKey } from '@/lib/utils';
 import OrderSummary from '@/components/checkout/OrderSummary';
 import {
   ArrowLeft,
@@ -199,11 +199,11 @@ const CheckoutPage = () => {
         setCurrencySymbol(symbol.endsWith(' ') ? symbol : `${symbol} `);
         setGlobalCurrencyCode(ctx?.currency || '');
         setGlobalCurrencySymbol(symbol.endsWith(' ') ? symbol : `${symbol} `);
-        const allCountries = await getCountries();
-        setCountries(allCountries);
+        const shippingCountries = await getShippingCountries();
+        setCountries(shippingCountries);
         setFormData((prev) => ({
           ...prev,
-          country: ctx?.default_country || allCountries[0]?.code || '',
+          country: ctx?.default_country || shippingCountries[0]?.code || '',
         }));
         const defaultStates = await getDefaultCountryStates();
         setStates(defaultStates);
@@ -270,6 +270,7 @@ const CheckoutPage = () => {
         variation_id: item.variationId ? Number(item.variationId) : undefined,
         quantity: Number(item.quantity),
       })),
+      ...(couponApplied && couponCode ? { coupon_lines: [{ code: couponCode }] } : {}),
     };
 
     try {
@@ -286,7 +287,7 @@ const CheckoutPage = () => {
     } finally {
       setShippingLoading(false);
     }
-  }, [items, formData.country, formData.state, formData.postcode, formData.address, storeContext]);
+  }, [items, formData.country, formData.state, formData.postcode, formData.address, storeContext, couponApplied, couponCode]);
 
   useEffect(() => {
     refreshShippingRates();
@@ -430,7 +431,7 @@ const CheckoutPage = () => {
 
       if (item.attributes && Object.keys(item.attributes).length > 0) {
         lineItem.meta_data = Object.entries(item.attributes).map(([k, v]) => ({
-          key: (k as string).startsWith('pa_') ? (k as string) : `pa_${k as string}`,
+          key: toWooAttributeTaxonomyKey(k as string),
           value: v,
         }));
       }
@@ -535,8 +536,11 @@ const CheckoutPage = () => {
     );
   }
 
+  const formattedGrandTotal = `${currencySymbol.trimEnd()}${grandTotal.toFixed(2)}`;
+
   return (
-    <div className="container mx-auto px-4 py-6 space-y-8">
+    <>
+    <div className="container mx-auto px-4 pt-6 pb-28 md:pb-6 space-y-8">
       <div className="flex items-center gap-3">
         <Button variant="ghost" onClick={() => router.back()} className="h-9 w-9">
           <ArrowLeft className="h-4 w-4" />
@@ -577,10 +581,11 @@ const CheckoutPage = () => {
                 <select
                   value={formData.country}
                   onChange={(event) => updateField('country', event.target.value)}
+                  disabled={countries.length === 1}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/70"
                 >
                   <option value="" disabled>
-                    {countries.length ? 'Select country' : 'Loading countries...'}
+                    {countries.length ? (countries.length === 1 ? 'Country' : 'Select country') : 'Loading countries...'}
                   </option>
                   {countries.map((country) => (
                     <option key={country.code} value={country.code}>
@@ -652,6 +657,26 @@ const CheckoutPage = () => {
 
       <AuthModal open={authModalOpen} onOpenChange={setAuthModalOpen} defaultTab={authModalTab} />
     </div>
+
+    {/* Mobile fixed checkout bar */}
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t bg-white shadow-[0_-10px_30px_rgba(0,0,0,0.08)]">
+      <div className="container mx-auto px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+        <div className="flex items-center gap-4">
+          <div className="flex flex-col leading-tight shrink-0">
+            <span className="text-xs text-muted-foreground">Total</span>
+            <span className="text-base font-semibold text-gray-900">{formattedGrandTotal}</span>
+          </div>
+          <Button
+            className="h-12 flex-1 bg-emerald-700 hover:bg-emerald-800 text-white text-base"
+            onClick={handleSubmit}
+            disabled={isProcessing}
+          >
+            {isProcessing ? 'Processing...' : 'Place Order'}
+          </Button>
+        </div>
+      </div>
+    </div>
+    </>
   );
 };
 

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import {
-  ShoppingCartIcon,
+  ShoppingBagIcon,
   MagnifyingGlassIcon,
   Bars3Icon,
   XMarkIcon,
@@ -98,7 +98,6 @@ const Header = () => {
   // Wishlist
   const { wishlist } = useWishlist();
   const wishlistCount = wishlist.length;
-  const wishlistIconRef = useRef<HTMLButtonElement>(null);
 
   // Close mobile menu when cart opens
   useEffect(() => {
@@ -650,33 +649,6 @@ const Header = () => {
                   </Button>
                 )}
 
-                {/* Mobile Wishlist */}
-                <Button
-                  ref={wishlistIconRef}
-                  data-wishlist-icon
-                  variant="outline"
-                  size="sm"
-                  className="relative border-2 z-20"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    router.push('/wishlist');
-                  }}
-                  aria-label="Wishlist"
-                >
-                  <HeartIcon className="h-5 w-5" />
-                  {isMounted && wishlistCount > 0 && (
-                    <span suppressHydrationWarning>
-                      <Badge
-                        variant="destructive"
-                        className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center text-xs p-0 bg-red-500"
-                      >
-                        {wishlistCount}
-                      </Badge>
-                    </span>
-                  )}
-                </Button>
-
                 {/* Mobile Cart - with border like My Account */}
                 <Button
                   variant="outline"
@@ -689,12 +661,12 @@ const Header = () => {
                   }}
                   aria-label="Open cart"
                 >
-                  <ShoppingCartIcon className={`h-5 w-5 transition-transform duration-300 ${cartAnimation ? 'scale-125' : ''}`} />
+                  <ShoppingBagIcon className={`h-5 w-5 transition-transform duration-300 ${cartAnimation ? 'scale-125' : ''}`} />
                   {isMounted && totalItems > 0 && (
                     <span ref={mobileCartBadgeRef} suppressHydrationWarning>
                       <Badge
                         variant="destructive"
-                        className={`absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center text-xs p-0 bg-primary transition-all duration-300 ${cartAnimation ? 'animate-bounce scale-125' : ''
+                        className={`absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center text-xs p-0 bg-primary transition-all duration-300 ${cartAnimation ? 'animate-bounce scale-125' : ''
                           }`}
                       >
                         {totalItems}
@@ -741,12 +713,12 @@ const Header = () => {
                 }}
                 aria-label="Open cart"
               >
-                <ShoppingCartIcon className={`h-6 w-6 transition-transform duration-300 ${cartAnimation ? 'scale-125' : ''}`} />
+                <ShoppingBagIcon className={`h-6 w-6 transition-transform duration-300 ${cartAnimation ? 'scale-125' : ''}`} />
                 {isMounted && totalItems > 0 && (
                   <span ref={desktopCartBadgeRef} suppressHydrationWarning>
                     <Badge
                       variant="destructive"
-                      className={`absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center text-xs p-0 bg-primary transition-all duration-300 ${cartAnimation ? 'animate-bounce scale-125' : ''
+                      className={`absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center text-xs p-0 bg-primary transition-all duration-300 ${cartAnimation ? 'animate-bounce scale-125' : ''
                         }`}
                     >
                       {totalItems}
@@ -929,7 +901,7 @@ const Header = () => {
                   openCart();
                 }}
               >
-                <ShoppingCartIcon className="h-4 w-4 mr-2" />
+                <ShoppingBagIcon className="h-4 w-4 mr-2" />
                 <span suppressHydrationWarning>{isMounted ? `Cart (${totalItems})` : 'Cart'}</span>
               </Button>
             </div>

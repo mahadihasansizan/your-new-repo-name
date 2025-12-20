@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "lightgreen-crab-324738.hostingersite.com",
+        hostname: "backend.mychicora.xyz",
       },
     ],
   },
@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     "https://*.sisko.replit.dev",
     "http://127.0.0.1:*",
     "http://localhost:*",
+
   ],
   experimental: {
     optimizeCss: true,

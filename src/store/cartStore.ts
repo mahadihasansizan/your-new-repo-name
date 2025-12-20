@@ -53,7 +53,8 @@ interface CartStateWithCoupon extends CartState {
 
 const generateCartItemId = (productId: number, variationId?: number, attributes?: { [key: string]: string }): string => {
   const attributesString = attributes ? Object.entries(attributes).sort().map(([key, value]) => `${key}:${value}`).join('|') : '';
-  return `${productId}${variationId ? `-${variationId}` : ''}${attributesString ? `-${attributesString}` : ''}`;
+  const vidPart = (typeof variationId !== 'undefined' && variationId !== null) ? `-${variationId}` : '';
+  return `${productId}${vidPart}${attributesString ? `-${attributesString}` : ''}`;
 };
 
 export const useCartStore = create<CartStateWithCoupon>()(

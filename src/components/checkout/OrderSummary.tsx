@@ -24,6 +24,7 @@ interface OrderSummaryProps {
     onPlaceOrder: () => void;
     isProcessing: boolean;
     paymentMethodTitle: string;
+    showMobileFooter?: boolean;
 }
 
 const OrderSummary = ({
@@ -41,6 +42,7 @@ const OrderSummary = ({
     onPlaceOrder,
     isProcessing,
     paymentMethodTitle,
+    showMobileFooter = true,
 }: OrderSummaryProps) => {
     const { updateQuantity, removeFromCart } = useCartStore();
     const [localCouponInput, setLocalCouponInput] = useState('');
@@ -55,6 +57,29 @@ const OrderSummary = ({
     };
 
     const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
+
+    const renderMobileTotalsSummary = () => (
+        <div className="space-y-1 text-sm text-gray-600">
+            <div className="flex justify-between items-center">
+                <span>{totalItems} items</span>
+                <span>{formatPrice(subtotal)}</span>
+            </div>
+            <div className="flex justify-between items-center">
+                <span>Shipping</span>
+                <span>{shippingLoading ? '...' : shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
+            </div>
+            {couponApplied && (
+                <div className="flex justify-between items-center text-emerald-600">
+                    <span>Coupon</span>
+                    <span>-{formatPrice(couponDiscount)}</span>
+                </div>
+            )}
+            <div className="flex justify-between items-center font-bold text-gray-900 text-base pt-1">
+                <span>Total</span>
+                <span>{formatPrice(grandTotal)}</span>
+            </div>
+        </div>
+    );
 
     const renderCartItems = () => (
         <div className="space-y-4">
@@ -85,7 +110,7 @@ const OrderSummary = ({
                                 <div className="mt-1 text-xs text-gray-500">
                                     {Object.entries(item.attributes).map(([key, value]) => (
                                         <p key={key}>
-                                            <span className="uppercase">{key.replace('pa_', '')}: </span>
+                                            <span className="uppercase">{key.replace(/^pa_/, '').replace(/[-_]/g, ' ')}: </span>
                                             {value as React.ReactNode}
                                         </p>
                                     ))}
@@ -222,33 +247,17 @@ const OrderSummary = ({
                 <div className="p-4 space-y-4">
                     {renderCartItems()}
                     {renderCouponSection()}
+                    {!showMobileFooter && renderMobileTotalsSummary()}
                 </div>
             </div>
 
             {/* Mobile: Always visible Summary & Button */}
-            <div className="md:hidden p-4 space-y-4 bg-white">
-                <div className="space-y-1 text-sm text-gray-600">
-                    <div className="flex justify-between items-center">
-                        <span>{totalItems} items</span>
-                        <span>{formatPrice(subtotal)}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                        <span>Shipping</span>
-                        <span>{shippingLoading ? '...' : shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
-                    </div>
-                    {couponApplied && (
-                        <div className="flex justify-between items-center text-emerald-600">
-                            <span>Coupon</span>
-                            <span>-{formatPrice(couponDiscount)}</span>
-                        </div>
-                    )}
-                    <div className="flex justify-between items-center font-bold text-gray-900 text-base pt-1">
-                        <span>Total</span>
-                        <span>{formatPrice(grandTotal)}</span>
-                    </div>
+            {showMobileFooter && (
+                <div className="md:hidden p-4 space-y-4 bg-white">
+                    {renderMobileTotalsSummary()}
+                    {renderPlaceOrderButton()}
                 </div>
-                {renderPlaceOrderButton()}
-            </div>
+            )}
 
             {/* Desktop Content */}
             <CardContent className="hidden md:block p-6">

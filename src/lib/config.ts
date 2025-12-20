@@ -3,7 +3,7 @@ const envVars = process.env;
 
 const WORDPRESS_BASE =
   envVars.NEXT_PUBLIC_WORDPRESS_BASE_URL ||
-  'https://lightgreen-crab-324738.hostingersite.com';
+  'https://backend.mychicora.xyz';
 
 // Headless Proxy Manager base URL built from env or default
 export const WP_PROXY_BASE_URL =

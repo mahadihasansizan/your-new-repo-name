@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.kitchenhero.app',
+  appId: 'com.mychicora.app',
   appName: 'Kitchen Hero',
   webDir: 'public',
   server: {
@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     iosScheme: 'https',
     allowNavigation: [
-      'lightgreen-crab-324738.hostingersite.com',
+      'backend.mychicora.xyz',
       '*.hostingersite.com',
       '*.replit.dev',
       '*.replit.app',
