@@ -15,7 +15,7 @@ const HeroSection = () => {
           className="group block w-full h-full"
         >
           <Image
-            src="https://honeydew-cod-572934.hostingersite.com/wp-content/uploads/2025/12/homepagebanner-scaled.jpg"
+            src="http://backend.mychicora.xyz/wp-content/uploads/2025/12/homepagebanner-scaled.jpg"
             alt={`${siteName} banner`}
             className="w-full h-full object-cover transition-transform duration-700 px-2 py-2 rounded-2xl"
             fill

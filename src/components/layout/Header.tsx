@@ -389,7 +389,7 @@ const Header = () => {
             {/* Logo - centered on mobile, left on desktop */}
             <Link href="/" className="flex items-center shrink-0 md:shrink-0 md:mr-0 mx-auto md:mx-0">
               <Image
-                src="https://honeydew-cod-572934.hostingersite.com/wp-content/uploads/2025/12/mychicora-logo.png"
+                src="http://backend.mychicora.xyz/wp-content/uploads/2025/12/mychicora-logo.png"
                 alt="Logo"
                 className="h-7 md:h-10 w-auto max-w-[76px] md:max-w-[164px]"
                 width={100}
@@ -806,7 +806,7 @@ const Header = () => {
             <div className="flex items-center justify-between px-4 py-3 border-b">
                <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center">
                  <Image
-                   src="https://honeydew-cod-572934.hostingersite.com/wp-content/uploads/2025/12/mychicora-logo.png"
+                   src="http://backend.mychicora.xyz/wp-content/uploads/2025/12/mychicora-logo.png"
                    alt="Logo"
                    className="h-8 w-auto"
                    width={128}
