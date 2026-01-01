@@ -22,7 +22,6 @@ import { useCartStore } from '@/store/cartStore';
 import { useWishlist } from '@/context/WishlistContext';
 import { Badge } from '@/components/ui/badge';
 import SearchOffCanvas from '@/components/mobile/SearchOffCanvas';
-import { WP_BASE_URL } from '@/lib/config';
 import { searchProducts, WooProduct } from '@/lib/woocommerce';
 import { parseVariablePriceRange, formatBDT, numbersFromString, highlightSearchTerm } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
