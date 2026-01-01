@@ -356,15 +356,15 @@ const BestSellers = ({ initialProducts }: BestSellersProps) => {
                 {/* Mobile Navigation Buttons */}
                 {products.length > 0 && (
                   <div className="flex md:hidden items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={goMobilePrev}>Prev</Button>
-                    <Button variant="outline" size="sm" onClick={goMobileNext}>Next</Button>
+                    <Button variant="outline" size="sm" onClick={goMobilePrev} disabled={mobilePage === 0}>Prev</Button>
+                    <Button variant="outline" size="sm" onClick={goMobileNext} disabled={mobilePage === products.length - 1}>Next</Button>
                   </div>
                 )}
                 {/* Desktop Navigation Buttons */}
                 {totalPages > 1 && (
                   <div className="hidden md:flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={goPrev}>Prev</Button>
-                    <Button variant="outline" size="sm" onClick={goNext}>Next</Button>
+                    <Button variant="outline" size="sm" onClick={goPrev} disabled={page === 0}>Prev</Button>
+                    <Button variant="outline" size="sm" onClick={goNext} disabled={page === totalPages - 1}>Next</Button>
                   </div>
                 )}
               </>
