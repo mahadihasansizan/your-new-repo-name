@@ -104,7 +104,7 @@ const ContactClient = () => {
         </div>
         <div className="rounded-2xl border bg-white p-6 shadow-sm space-y-2 text-sm">
           <p className="font-semibold uppercase tracking-[0.3em] text-muted-foreground">Hotline</p>
-          <p className="text-muted-foreground leading-relaxed">01835868877 (শনিবার - বৃহস্পতিবার ১০টা - ৮টা)</p>
+          <p className="text-muted-foreground leading-relaxed">01981911841 (শনিবার - বৃহস্পতিবার ১০টা - ৮টা)</p>
         </div>
         <div className="rounded-2xl border bg-white p-6 shadow-sm space-y-2 text-sm">
           <p className="font-semibold uppercase tracking-[0.3em] text-muted-foreground">Email</p>

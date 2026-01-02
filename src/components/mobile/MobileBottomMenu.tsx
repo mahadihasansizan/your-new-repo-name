@@ -40,7 +40,7 @@ const MobileBottomMenu = () => {
   const showMenu = isShopPage || isHomeOrInfoPage;
 
   const handleWhatsApp = () => {
-    window.open('https://wa.me/8801835868877', '_blank');
+    window.open('https://wa.me/8801981911841', '_blank');
   };
 
   if (!showMenu) {

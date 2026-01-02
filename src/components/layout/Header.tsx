@@ -335,12 +335,12 @@ const Header = () => {
           <div className="flex items-center justify-between">
             {/* First div: Need Help Message */}
             <a
-              href="https://wa.me/8801835868877"
+              href="https://wa.me/8801981911841"
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs font-medium text-white hover:text-white/80 transition-colors"
             >
-              WhatsApp us: 01835868877
+              WhatsApp us: 01981911841
             </a>
 
             {/* Second div: Social icons */}
@@ -513,7 +513,7 @@ const Header = () => {
               <div className="hidden md:flex items-center gap-3">
                 {/* WhatsApp */}
                 <a
-                  href="https://wa.me/8801835868877"
+                  href="https://wa.me/8801981911841"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group flex items-center gap-2 rounded-md border border-border bg-white px-3 py-2 hover:border-primary hover:bg-primary/5 transition"
@@ -526,13 +526,13 @@ const Header = () => {
                   </div>
                   <div className="flex flex-col leading-tight text-left">
                     <span className="text-xs font-medium">WhatsApp</span>
-                    <span className="text-[11px] text-muted-foreground">01835868877</span>
+                    <span className="text-[11px] text-muted-foreground">01981911841</span>
                   </div>
                 </a>
 
                 {/* Hotline */}
                 <a
-                  href="tel:01835868877"
+                  href="tel:01981911841"
                   className="group flex items-center gap-2 rounded-md border border-border bg-white px-3 py-2 hover:border-primary hover:bg-primary/5 transition"
                   aria-label="Call hotline"
                 >
@@ -541,7 +541,7 @@ const Header = () => {
                   </div>
                   <div className="flex flex-col leading-tight text-left">
                     <span className="text-xs font-medium">Hotline</span>
-                    <span className="text-[11px] text-muted-foreground">01835868877</span>
+                    <span className="text-[11px] text-muted-foreground">01981911841</span>
                   </div>
                 </a>
 
@@ -828,7 +828,7 @@ const Header = () => {
             {/* Action tiles */}
             <div className="p-4 grid grid-cols-1 gap-3">
               <a
-                href="https://wa.me/8801835868877"
+                href="https://wa.me/8801981911841"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMobileMenuOpen(false)}
@@ -841,12 +841,12 @@ const Header = () => {
                 </div>
                 <div className="flex flex-col text-left leading-tight">
                   <span className="text-xs font-medium">WhatsApp</span>
-                  <span className="text-[11px] text-muted-foreground">01835868877</span>
+                  <span className="text-[11px] text-muted-foreground">01981911841</span>
                 </div>
               </a>
 
               <a
-                href="tel:01835868877"
+                href="tel:01981911841"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-3 rounded-md border border-border px-3 py-2 hover:border-primary hover:bg-primary/5 transition"
               >
@@ -855,7 +855,7 @@ const Header = () => {
                 </div>
                 <div className="flex flex-col text-left leading-tight">
                   <span className="text-xs font-medium">Hotline</span>
-                  <span className="text-[11px] text-muted-foreground">01835868877</span>
+                  <span className="text-[11px] text-muted-foreground">01981911841</span>
                 </div>
               </a>
 

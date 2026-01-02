@@ -51,7 +51,10 @@ export default function RootLayout({
       lang="en"
       className={`${archivo.variable} ${tiroBangla.variable} ${quattrocentoSans.variable}`}
     >
-      <body className="antialiased bg-background text-foreground">
+      <body
+        className="antialiased bg-background text-foreground"
+        suppressHydrationWarning
+      >
         <NextTopLoader
           color="#22c55e"
           initialPosition={0.08}

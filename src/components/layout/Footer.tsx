@@ -129,12 +129,12 @@ const Footer = () => {
               <p className="text-muted-foreground flex items-center">
                 <Phone className="w-4 h-4 mr-2" aria-label="Phone" />
                 <a
-                  href="https://wa.me/8801835868877"
+                  href="https://wa.me/8801981911841"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-primary transition-colors"
                 >
-                  01835868877
+                  01981911841
                 </a>
               </p>
               <p className="text-muted-foreground flex items-center">
