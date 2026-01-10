@@ -2255,6 +2255,11 @@
                         $data = $this->filter_product_fields($data, !empty($params['_fields']));
                     }
                     
+                    // Clean and validate price_html for variable products to remove invalid minimum prices
+                    if (is_array($data)) {
+                        $data = $this->clean_variable_product_prices($data);
+                    }
+                    
                     // Ensure count field is present and correct for categories endpoint
                     if (strpos($endpoint, '/products/categories') === 0 && is_array($data)) {
                         $data = $this->ensure_category_counts($data);
@@ -3270,6 +3275,147 @@
             unset($category); // Break reference
             
             return $data;
+        }
+
+        /**
+         * Clean and validate price_html for variable products
+         * Calculates actual min/max from variations and filters out invalid prices
+         */
+        private function clean_variable_product_prices($data) {
+            if (!is_array($data)) {
+                return $data;
+            }
+            
+            // Handle array of products
+            if (isset($data[0]) && is_array($data[0])) {
+                foreach ($data as &$product) {
+                    if (isset($product['type']) && $product['type'] === 'variable') {
+                        $product = $this->clean_single_variable_product_price($product);
+                    }
+                }
+                unset($product);
+                return $data;
+            }
+            
+            // Handle single product
+            if (isset($data['type']) && $data['type'] === 'variable') {
+                return $this->clean_single_variable_product_price($data);
+            }
+            
+            return $data;
+        }
+        
+        /**
+         * Clean price_html for a single variable product
+         * Calculates actual min/max from variations and filters out invalid prices like "254"
+         */
+        private function clean_single_variable_product_price($product) {
+            if (!isset($product['id']) || !function_exists('wc_get_product')) {
+                return $product;
+            }
+            
+            $wc_product = wc_get_product($product['id']);
+            if (!$wc_product || !$wc_product->is_type('variable')) {
+                return $product;
+            }
+            
+            // Get variation IDs efficiently
+            $variation_ids = $wc_product->get_children();
+            if (empty($variation_ids)) {
+                return $product;
+            }
+            
+            // Get prices directly from post meta (more efficient than loading full product objects)
+            global $wpdb;
+            $prices = array();
+            
+            // Sanitize variation IDs
+            $variation_ids = array_map('intval', $variation_ids);
+            $variation_ids = array_filter($variation_ids, function($id) { return $id > 0; });
+            if (empty($variation_ids)) {
+                return $product;
+            }
+            
+            $placeholders = implode(',', array_fill(0, count($variation_ids), '%d'));
+            
+            // Get regular prices and sale prices using prepared statement
+            $query = $wpdb->prepare(
+                "SELECT post_id, 
+                    MAX(CASE WHEN meta_key = '_regular_price' THEN meta_value END) as regular_price,
+                    MAX(CASE WHEN meta_key = '_sale_price' THEN meta_value END) as sale_price,
+                    MAX(CASE WHEN meta_key = '_price' THEN meta_value END) as price
+                FROM {$wpdb->postmeta}
+                WHERE post_id IN ($placeholders)
+                AND meta_key IN ('_regular_price', '_sale_price', '_price')
+                GROUP BY post_id",
+                ...$variation_ids
+            );
+            $price_results = $wpdb->get_results($query);
+            
+            foreach ($price_results as $row) {
+                // Use sale_price if available and valid, otherwise regular_price, fallback to price
+                $effective_price = null;
+                if (!empty($row->sale_price) && $row->sale_price > 0) {
+                    $effective_price = (float) $row->sale_price;
+                } elseif (!empty($row->regular_price) && $row->regular_price > 0) {
+                    $effective_price = (float) $row->regular_price;
+                } elseif (!empty($row->price) && $row->price > 0) {
+                    $effective_price = (float) $row->price;
+                }
+                
+                if ($effective_price && $effective_price > 0) {
+                    $prices[] = $effective_price;
+                }
+            }
+            
+            if (empty($prices)) {
+                return $product;
+            }
+            
+            $min_price = min($prices);
+            $max_price = max($prices);
+            
+            // Minimum reasonable price threshold - filter out suspiciously low prices like "254"
+            $min_valid_price = 100;
+            
+            // Only clean price_html if calculated prices are valid
+            if ($min_price >= $min_valid_price && $max_price >= $min_valid_price) {
+                $current_price_html = isset($product['price_html']) ? $product['price_html'] : '';
+                
+                // Extract numbers from current price_html
+                preg_match_all('/\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?/', $current_price_html, $matches);
+                $html_prices = array();
+                if (!empty($matches[0])) {
+                    $html_prices = array_map(function($m) {
+                        return (float) str_replace(',', '', $m);
+                    }, $matches[0]);
+                }
+                
+                // If price_html has a minimum that's suspiciously low or doesn't match calculated min, regenerate
+                $should_regenerate = false;
+                if (!empty($html_prices)) {
+                    $html_min = min($html_prices);
+                    // Check if HTML min is suspiciously low (like 254) or significantly different from actual min
+                    if ($html_min < $min_valid_price || abs($html_min - $min_price) > ($min_price * 0.15)) {
+                        $should_regenerate = true;
+                    }
+                } else {
+                    // No prices found in HTML, regenerate
+                    $should_regenerate = true;
+                }
+                
+                if ($should_regenerate) {
+                    // Regenerate clean price_html using actual variation prices
+                    $currency_symbol = get_woocommerce_currency_symbol();
+                    if ($min_price === $max_price) {
+                        $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . number_format($min_price, 2, '.', ',') . '</bdi></span>';
+                    } else {
+                        $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . number_format($min_price, 2, '.', ',') . '</bdi></span> - <span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . number_format($max_price, 2, '.', ',') . '</bdi></span>';
+                    }
+                }
+            }
+            
+            return $product;
         }
 
         /**

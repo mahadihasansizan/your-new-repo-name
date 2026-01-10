@@ -75,21 +75,36 @@ const ProductCard = memo(({ product, className = '', hideWishlistIcon = false, p
       const html = (product as any).price_html ?? '';
       const { min, max } = html ? parseVariablePriceRange(html) : {};
 
-      if (typeof min === 'number' && typeof max === 'number') {
-        if (min === max) return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(min)}</span>;
+      // Validate prices: must be greater than 10 (filter out invalid small numbers like "7")
+      const MIN_VALID_PRICE = 10;
+      
+      if (typeof min === 'number' && typeof max === 'number' && min >= MIN_VALID_PRICE && max >= MIN_VALID_PRICE) {
+        if (min === max) {
+          return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(min)}</span>;
+        }
         return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(min)}-{formatBDT(max)}</span>;
       }
 
       // fallback: try any numbers present in price_html or product.price
-      const nums = numbersFromString(String(html || product.price || ''));
+      const nums = numbersFromString(String(html || product.price || ''))
+        .filter(n => n >= MIN_VALID_PRICE); // Filter out invalid small numbers
+      
       if (nums.length >= 2) {
         const lo = Math.min(...nums);
         const hi = Math.max(...nums);
-        if (lo === hi) return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(lo)}</span>;
+        if (lo === hi) {
+          return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(lo)}</span>;
+        }
         return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(lo)}-{formatBDT(hi)}</span>;
       }
       if (nums.length === 1) {
         return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(nums[0])}</span>;
+      }
+
+      // If no valid prices found, try product.price as fallback
+      const fallbackPrice = parseFloat(String(product.price ?? ''));
+      if (!Number.isNaN(fallbackPrice) && fallbackPrice >= MIN_VALID_PRICE) {
+        return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(fallbackPrice)}</span>;
       }
 
       return null;

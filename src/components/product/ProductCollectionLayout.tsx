@@ -956,20 +956,50 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   };
 
   const renderPrice = () => {
-    if (product.type === "variable" && product.price_html) {
-      // Prefer parsed numbers from price_html (ins/del), otherwise clean the HTML and show as text
-      const parsed = parseVariablePriceRange(product.price_html || "");
-      if (typeof parsed.min === "number" && typeof parsed.max === "number") {
-        if (parsed.min === parsed.max) return <span className="text-primary" suppressHydrationWarning>{formatBDT(parsed.min)}</span>;
-        return <span className="text-primary" suppressHydrationWarning>{formatBDT(parsed.min)}-{formatBDT(parsed.max)}</span>;
+    if (product.type === "variable") {
+      // Calculate price range from actual variations
+      if (variations.length > 0) {
+        const prices: number[] = [];
+        
+        variations.forEach((v) => {
+          // Get the effective price (sale_price if on sale, otherwise regular_price or price)
+          const salePrice = Number((v as any).sale_price) || 0;
+          const regularPrice = Number((v as any).regular_price) || Number((v as any).price) || 0;
+          const effectivePrice = salePrice > 0 && salePrice !== regularPrice ? salePrice : regularPrice;
+          
+          // Only add valid prices (greater than 0)
+          if (effectivePrice > 0) {
+            prices.push(effectivePrice);
+          }
+        });
+        
+        if (prices.length > 0) {
+          const minPrice = Math.min(...prices);
+          const maxPrice = Math.max(...prices);
+          
+          // If all variations have the same price, show single price
+          if (minPrice === maxPrice) {
+            return <span className="text-primary" suppressHydrationWarning>{formatBDT(minPrice)}</span>;
+          }
+          
+          // Show range only if prices differ
+          return <span className="text-primary" suppressHydrationWarning>{formatBDT(minPrice)}-{formatBDT(maxPrice)}</span>;
+        }
       }
-      const cleaned = cleanPriceHtml(product.price_html || "");
-      // If cleaned contains numbers, format them
-      const nums = numbersFromString(cleaned || "");
-      if (nums.length === 1) return <span className="text-primary" suppressHydrationWarning>{formatBDT(nums[0])}</span>;
-      if (nums.length >= 2) return <span className="text-primary" suppressHydrationWarning>{formatBDT(Math.min(...nums))}-{formatBDT(Math.max(...nums))}</span>;
-      // Fallback: render cleaned text without raw currency duplication
-      return <span className="text-primary" suppressHydrationWarning>{cleaned}</span>;
+      
+      // Fallback to parsing price_html if variations not loaded yet
+      if (product.price_html) {
+        const parsed = parseVariablePriceRange(product.price_html || "");
+        if (typeof parsed.min === "number" && typeof parsed.max === "number" && parsed.min > 0 && parsed.max > 0) {
+          if (parsed.min === parsed.max) {
+            return <span className="text-primary" suppressHydrationWarning>{formatBDT(parsed.min)}</span>;
+          }
+          return <span className="text-primary" suppressHydrationWarning>{formatBDT(parsed.min)}-{formatBDT(parsed.max)}</span>;
+        }
+      }
+      
+      // Final fallback
+      return <span className="text-primary">{formatBDT(Number(product.price) || 0)}</span>;
     }
 
     if (product.sale_price && product.sale_price !== product.regular_price)
