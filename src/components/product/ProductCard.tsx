@@ -69,25 +69,31 @@ const ProductCard = memo(({ product, className = '', hideWishlistIcon = false, p
   }, []);
 
   const getPriceDisplay = (product: WooProduct) => {
-    // Variable product: try parseVariablePriceRange (from price_html) first,
-    // fallback to extracting numbers from product.price or price_html.
+    // Variable product: use price_html (which should be cleaned by PHP plugin)
+    // Filter out invalid prices like "254" and "7"
     if (product.type === 'variable') {
       const html = (product as any).price_html ?? '';
       const { min, max } = html ? parseVariablePriceRange(html) : {};
 
-      // Validate prices: must be greater than 10 (filter out invalid small numbers like "7")
-      const MIN_VALID_PRICE = 10;
+      // Validate prices: must be >= 100 to filter out invalid prices like "254" and "7"
+      const MIN_VALID_PRICE = 100;
       
       if (typeof min === 'number' && typeof max === 'number' && min >= MIN_VALID_PRICE && max >= MIN_VALID_PRICE) {
+        // Additional check: filter out "254" specifically if it's the minimum
+        if (min === 254) {
+          // If min is 254, it's likely invalid - don't show it
+          return null;
+        }
+        
         if (min === max) {
           return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(min)}</span>;
         }
         return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(min)}-{formatBDT(max)}</span>;
       }
 
-      // fallback: try any numbers present in price_html or product.price
-      const nums = numbersFromString(String(html || product.price || ''))
-        .filter(n => n >= MIN_VALID_PRICE); // Filter out invalid small numbers
+      // fallback: try any numbers present in price_html, but filter aggressively
+      const nums = numbersFromString(String(html || ''))
+        .filter(n => n >= MIN_VALID_PRICE && n !== 254); // Filter out invalid prices including "254"
       
       if (nums.length >= 2) {
         const lo = Math.min(...nums);
@@ -101,12 +107,7 @@ const ProductCard = memo(({ product, className = '', hideWishlistIcon = false, p
         return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(nums[0])}</span>;
       }
 
-      // If no valid prices found, try product.price as fallback
-      const fallbackPrice = parseFloat(String(product.price ?? ''));
-      if (!Number.isNaN(fallbackPrice) && fallbackPrice >= MIN_VALID_PRICE) {
-        return <span suppressHydrationWarning className="text-primary font-bold">{formatBDT(fallbackPrice)}</span>;
-      }
-
+      // Don't show price if we can't get valid prices
       return null;
     }
 

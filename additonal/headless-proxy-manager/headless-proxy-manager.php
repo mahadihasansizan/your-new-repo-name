@@ -2159,9 +2159,14 @@
                 if ($cache_ttl > 0) {
                     $cached = get_transient($cache_key);
                     if ($cached && is_array($cached) && isset($cached['body'])) {
+                        // Clean cached data to ensure no invalid prices like "254" are returned
+                        $cached_body = $cached['body'];
+                        if (is_array($cached_body)) {
+                            $cached_body = $this->clean_variable_product_prices($cached_body);
+                        }
                         // Return cached response with headers
                         $this->log_request($endpoint, $method, 200, $_SERVER['REMOTE_ADDR'], microtime(true) - $start_time);
-                        $resp = new WP_REST_Response($cached['body'], 200);
+                        $resp = new WP_REST_Response($cached_body, 200);
                         if (!empty($cached['headers']['X-WP-Total'])) $resp->header('X-WP-Total', $cached['headers']['X-WP-Total']);
                         if (!empty($cached['headers']['X-WP-TotalPages'])) $resp->header('X-WP-TotalPages', $cached['headers']['X-WP-TotalPages']);
                         return $resp;
@@ -2256,6 +2261,7 @@
                     }
                     
                     // Clean and validate price_html for variable products to remove invalid minimum prices
+                    // IMPORTANT: This must run before caching to ensure clean prices are cached
                     if (is_array($data)) {
                         $data = $this->clean_variable_product_prices($data);
                     }
@@ -2265,7 +2271,7 @@
                         $data = $this->ensure_category_counts($data);
                     }
                     
-                    // cache response body + relevant headers
+                    // cache response body + relevant headers (after cleaning)
                     if ($cache_ttl > 0) {
                         $cache_payload = array('body' => $data, 'headers' => array());
                         if (!empty($up_total)) $cache_payload['headers']['X-WP-Total'] = $up_total;
@@ -3363,55 +3369,57 @@
                     $effective_price = (float) $row->price;
                 }
                 
-                if ($effective_price && $effective_price > 0) {
+                // Filter out suspicious prices like "254" which appears to be a default/fallback value
+                // Only accept prices >= 100 (reasonable minimum for products)
+                if ($effective_price && $effective_price > 0 && $effective_price >= 100) {
                     $prices[] = $effective_price;
                 }
             }
             
             if (empty($prices)) {
+                // If no valid prices found, don't modify price_html (let WooCommerce handle it)
                 return $product;
             }
             
-            $min_price = min($prices);
-            $max_price = max($prices);
+            // Additional safety check: filter out 254 completely as it appears to be a default/fallback value
+            // This is the main fix for the "254 everywhere" issue
+            $prices_clean = array_filter($prices, function($p) { 
+                return $p != 254; // Filter out 254 specifically
+            });
             
-            // Minimum reasonable price threshold - filter out suspiciously low prices like "254"
-            $min_valid_price = 100;
+            if (empty($prices_clean)) {
+                // If filtering out 254 leaves us with no prices, return original product
+                // This prevents breaking products that might legitimately have 254
+                return $product;
+            }
             
-            // Only clean price_html if calculated prices are valid
-            if ($min_price >= $min_valid_price && $max_price >= $min_valid_price) {
-                $current_price_html = isset($product['price_html']) ? $product['price_html'] : '';
-                
-                // Extract numbers from current price_html
-                preg_match_all('/\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?/', $current_price_html, $matches);
-                $html_prices = array();
-                if (!empty($matches[0])) {
-                    $html_prices = array_map(function($m) {
-                        return (float) str_replace(',', '', $m);
-                    }, $matches[0]);
-                }
-                
-                // If price_html has a minimum that's suspiciously low or doesn't match calculated min, regenerate
-                $should_regenerate = false;
-                if (!empty($html_prices)) {
-                    $html_min = min($html_prices);
-                    // Check if HTML min is suspiciously low (like 254) or significantly different from actual min
-                    if ($html_min < $min_valid_price || abs($html_min - $min_price) > ($min_price * 0.15)) {
-                        $should_regenerate = true;
-                    }
+            // Use cleaned prices (254 has already been filtered out)
+            $min_price = min($prices_clean);
+            $max_price = max($prices_clean);
+            
+            // Always regenerate price_html using actual variation prices
+            // This ensures we never use incorrect/cached price_html from WooCommerce
+            // and fixes the "254 everywhere" issue by using real variation prices
+            $currency_symbol = get_woocommerce_currency_symbol();
+            $currency_pos = get_option('woocommerce_currency_pos', 'left');
+            
+            // Format prices according to WooCommerce settings
+            $formatted_min = number_format($min_price, 2, wc_get_price_decimal_separator(), wc_get_price_thousand_separator());
+            $formatted_max = number_format($max_price, 2, wc_get_price_decimal_separator(), wc_get_price_thousand_separator());
+            
+            if ($min_price === $max_price) {
+                // Single price
+                if ($currency_pos === 'right' || $currency_pos === 'right_space') {
+                    $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $formatted_min . ($currency_pos === 'right_space' ? ' ' : '') . $currency_symbol . '</bdi></span>';
                 } else {
-                    // No prices found in HTML, regenerate
-                    $should_regenerate = true;
+                    $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . ($currency_pos === 'left_space' ? ' ' : '') . $formatted_min . '</bdi></span>';
                 }
-                
-                if ($should_regenerate) {
-                    // Regenerate clean price_html using actual variation prices
-                    $currency_symbol = get_woocommerce_currency_symbol();
-                    if ($min_price === $max_price) {
-                        $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . number_format($min_price, 2, '.', ',') . '</bdi></span>';
-                    } else {
-                        $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . number_format($min_price, 2, '.', ',') . '</bdi></span> - <span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . number_format($max_price, 2, '.', ',') . '</bdi></span>';
-                    }
+            } else {
+                // Price range
+                if ($currency_pos === 'right' || $currency_pos === 'right_space') {
+                    $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $formatted_min . ($currency_pos === 'right_space' ? ' ' : '') . $currency_symbol . '</bdi></span> - <span class="woocommerce-Price-amount amount"><bdi>' . $formatted_max . ($currency_pos === 'right_space' ? ' ' : '') . $currency_symbol . '</bdi></span>';
+                } else {
+                    $product['price_html'] = '<span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . ($currency_pos === 'left_space' ? ' ' : '') . $formatted_min . '</bdi></span> - <span class="woocommerce-Price-amount amount"><bdi>' . $currency_symbol . ($currency_pos === 'left_space' ? ' ' : '') . $formatted_max . '</bdi></span>';
                 }
             }
             

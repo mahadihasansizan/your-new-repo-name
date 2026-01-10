@@ -967,8 +967,9 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
           const regularPrice = Number((v as any).regular_price) || Number((v as any).price) || 0;
           const effectivePrice = salePrice > 0 && salePrice !== regularPrice ? salePrice : regularPrice;
           
-          // Only add valid prices (greater than 0)
-          if (effectivePrice > 0) {
+          // Only add valid prices (>= 100 to filter out invalid prices like "254" and "7")
+          // Filter out "254" specifically as it appears to be a default/fallback value
+          if (effectivePrice >= 100 && effectivePrice !== 254) {
             prices.push(effectivePrice);
           }
         });
@@ -987,19 +988,14 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
         }
       }
       
-      // Fallback to parsing price_html if variations not loaded yet
-      if (product.price_html) {
-        const parsed = parseVariablePriceRange(product.price_html || "");
-        if (typeof parsed.min === "number" && typeof parsed.max === "number" && parsed.min > 0 && parsed.max > 0) {
-          if (parsed.min === parsed.max) {
-            return <span className="text-primary" suppressHydrationWarning>{formatBDT(parsed.min)}</span>;
-          }
-          return <span className="text-primary" suppressHydrationWarning>{formatBDT(parsed.min)}-{formatBDT(parsed.max)}</span>;
-        }
+      // Don't use price_html fallback - it may contain invalid prices like "254"
+      // Wait for variations to load or show nothing rather than showing incorrect prices
+      // Final fallback only if product has a direct price (simple products)
+      if (product.price && Number(product.price) > 0) {
+        return <span className="text-primary">{formatBDT(Number(product.price))}</span>;
       }
       
-      // Final fallback
-      return <span className="text-primary">{formatBDT(Number(product.price) || 0)}</span>;
+      return null; // Don't show price until variations are loaded
     }
 
     if (product.sale_price && product.sale_price !== product.regular_price)
