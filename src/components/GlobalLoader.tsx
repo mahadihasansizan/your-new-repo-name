@@ -58,7 +58,7 @@ const LoadingScreen = () => {
       <div className="w-20 h-20 md:w-24 md:h-24 border-4 border-primary border-t-transparent rounded-full animate-spin" />
     </div>
       <div ref={textRef} className="text-center">
-        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">KitchenHero</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">MyChiCora</h2>
         <p className="text-gray-600 text-sm md:text-base">Loading your favorite products...</p>
       </div>
     </div>

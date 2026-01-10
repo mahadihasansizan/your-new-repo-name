@@ -135,15 +135,14 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   }, [product.id, product.categories, product.tags]);
 
   /* GA4 / GTM helpers */
-  /* Images */
-  const images = useMemo(
-    () => (product.images?.length ? product.images : [{ src: "/placeholder.svg", id: 0 }]),
+  /* Images - base product images */
+  const baseImages = useMemo(
+    () => (product.images?.length ? product.images : [{ src: "/placeholder.svg", id: 0, name: "Placeholder" }]),
     [product.images]
   );
+  
   const [sliderIndex, setSliderIndex] = useState(0);
   const [displayImage, setDisplayImage] = useState<{ src: string; id?: number } | null>(null); // For variation images
-  const nextImage = () => setSliderIndex(i => (i + 1) % images.length);
-  const prevImage = () => setSliderIndex(i => (i - 1 + images.length) % images.length);
 
   /* Add state for quantity selector */
   const [quantity, setQuantity] = useState(1);
@@ -181,6 +180,79 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   const [variations, setVariations] = useState<WooVariation[]>([]);
   const [selectedVariationId, setSelectedVariationId] = useState<number | null>(null);
   const [openDesc, setOpenDesc] = useState<Record<number, boolean>>({});
+
+  // Combine product images with ALL variation images
+  // Order: Product images first (from WooCommerce gallery), then variation images
+  const images = useMemo(() => {
+    const combined: Array<{ src: string; id: number | string; name?: string }> = [];
+    const seenSrcs = new Set<string>();
+    const seenIds = new Set<number | string>();
+    
+    // First, add product images from WooCommerce gallery
+    baseImages.forEach(img => {
+      if (!seenSrcs.has(img.src) && !seenIds.has(img.id)) {
+        seenSrcs.add(img.src);
+        seenIds.add(img.id);
+        combined.push(img);
+      }
+    });
+    
+    // Then, add ALL variation images (avoid duplicates)
+    if (product.type === "variable" && variations.length > 0) {
+      variations.forEach((variation) => {
+        const variationImage = (variation as any)?.image;
+        if (variationImage && variationImage.src) {
+          // Get best quality variation image
+          const variationSrc = variationImage.src_full || variationImage.src_large || variationImage.src;
+          const variationId = variationImage.id || `variation-${variation.id}`;
+          
+          // Avoid duplicates
+          if (!seenSrcs.has(variationSrc) && !seenIds.has(variationId)) {
+            seenSrcs.add(variationSrc);
+            seenIds.add(variationId);
+            combined.push({
+              src: variationSrc,
+              id: variationId,
+              name: variationImage.name || `Variation ${variation.id}`
+            });
+          }
+        }
+      });
+    }
+    
+    return combined.length > 0 ? combined : baseImages;
+  }, [baseImages, variations, product.type]);
+  
+  // Preload all images in the gallery
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    
+    const preloadLinks: HTMLLinkElement[] = [];
+    
+    images.forEach((img) => {
+      if (img.src && img.src !== '/placeholder.svg') {
+        // Preload using link tag
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.href = img.src;
+        document.head.appendChild(link);
+        preloadLinks.push(link);
+      }
+    });
+    
+    // Cleanup function
+    return () => {
+      preloadLinks.forEach(link => {
+        if (link.parentNode) {
+          link.parentNode.removeChild(link);
+        }
+      });
+    };
+  }, [images]);
+
+  const nextImage = () => setSliderIndex(i => (i + 1) % images.length);
+  const prevImage = () => setSliderIndex(i => (i - 1 + images.length) % images.length);
 
   const getVariationMeta = (v: any, key: string) => {
     const meta = (v?.meta_data || []).find((m: any) => m?.key === key)?.value;
@@ -246,22 +318,71 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
     }
 
     const selected = variations.find(v => v.id === selectedVariationId);
+    if (!selected) {
+      setDisplayImage(null);
+      setSliderIndex(0);
+      return;
+    }
+
     const bestSrc =
       (selected as any)?.image?.src_full ||
       (selected as any)?.image?.src_large ||
       selected?.image?.src ||
       '';
 
-    if (selected && bestSrc) {
-      // Always use a high-res variation image when available
-      setDisplayImage({ src: bestSrc, id: (selected as any)?.image?.id });
-      setSliderIndex(0); // Reset slider since we're showing a different image now
+    if (bestSrc) {
+      // Find the variation image in the images array
+      const variationImageId = (selected as any)?.image?.id || `variation-${selectedVariationId}`;
+      const imageIndex = images.findIndex(img => 
+        img.id === variationImageId || 
+        img.src === bestSrc ||
+        img.src === (selected as any)?.image?.src
+      );
+      
+      if (imageIndex >= 0) {
+        // Image found in gallery, use sliderIndex
+        setSliderIndex(imageIndex);
+        setDisplayImage(null); // No need for override since it's in the array
+      } else {
+        // Image not in array yet (shouldn't happen, but fallback)
+        setDisplayImage({ src: bestSrc, id: variationImageId });
+        setSliderIndex(0);
+      }
     } else {
       // No variation image, show product images
       setDisplayImage(null);
       setSliderIndex(0);
     }
-  }, [selectedVariationId, variations, product.type]);
+  }, [selectedVariationId, variations, product.type, images]);
+
+  // Auto-scroll thumbnails when image changes
+  useEffect(() => {
+    if (images.length <= 1) return;
+    
+    const scrollToThumbnail = (container: HTMLElement, targetIndex: number) => {
+      const thumbButtons = container.querySelectorAll('button');
+      if (thumbButtons[targetIndex]) {
+        const activeThumb = thumbButtons[targetIndex] as HTMLElement;
+        
+        // Calculate scroll position to center the active thumbnail
+        const scrollLeft = activeThumb.offsetLeft - (container.clientWidth / 2) + (activeThumb.clientWidth / 2);
+        container.scrollTo({
+          left: Math.max(0, scrollLeft),
+          behavior: 'smooth'
+        });
+      }
+    };
+    
+    // Scroll desktop thumbnails
+    if (thumbsRef.current && SHOW_DESKTOP_THUMBS) {
+      scrollToThumbnail(thumbsRef.current, sliderIndex);
+    }
+    
+    // Scroll mobile thumbnails
+    if (mobileThumbsRef.current && SHOW_MOBILE_THUMBS) {
+      scrollToThumbnail(mobileThumbsRef.current, sliderIndex);
+    }
+  }, [sliderIndex, images.length]);
 
   const handleImagesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -1003,7 +1124,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                 <div
                   ref={mobileThumbsRef}
                   onScroll={handleMobileThumbsScroll}
-                  className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+                  className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin-light"
                   role="list"
                 >
                   {mobileVirtualThumbs.map(t => (
@@ -1105,7 +1226,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                 <div className="relative mt-3">
                   <div
                     ref={thumbsRef}
-                    className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1"
+                    className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-thin-light"
                     role="list"
                   >
                     {images.map((img, idx) => (
@@ -1277,43 +1398,137 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                         </button>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-3">
+                    {/* Mobile: flex-wrap grid, no scroll */}
+                    <div className="md:hidden">
+                      <div className="flex flex-wrap gap-2">
                       {variations.map(v => {
                         const selected = v.id === selectedVariationId;
-                        const colorValue = getVariationMeta(v, 'color_value') || '#cccccc';
+                        // Try multiple ways to get color value
+                        let colorValue = getVariationMeta(v, 'color_value');
+                        if (!colorValue && (v as any).color_value) {
+                          colorValue = (v as any).color_value;
+                        }
+                        // Normalize color value
+                        if (colorValue && typeof colorValue === 'string') {
+                          colorValue = colorValue.trim();
+                          // Add # if missing
+                          if (!colorValue.startsWith('#')) {
+                            colorValue = '#' + colorValue;
+                          }
+                          // Expand 3-digit hex to 6-digit
+                          if (/^#[0-9A-Fa-f]{3}$/i.test(colorValue)) {
+                            colorValue = '#' + colorValue[1] + colorValue[1] + colorValue[2] + colorValue[2] + colorValue[3] + colorValue[3];
+                          }
+                        }
                         const colorName = getVariationMeta(v, 'color_name') || 
                           (Array.isArray(v.attributes) && v.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
                           "Color";
-                        const isValidColor = /^#[0-9A-Fa-f]{6}$/i.test(colorValue);
+                        // Validate hex color (6-digit or 3-digit)
+                        const isValidColor = colorValue && /^#[0-9A-Fa-f]{6}$/i.test(colorValue);
                         const displayColor = isValidColor ? colorValue : '#cccccc';
+                        
+                        // Debug: log if color is missing
+                        if (!isValidColor && process.env.NODE_ENV === 'development') {
+                          console.log('Variation color missing or invalid:', {
+                            variationId: v.id,
+                            colorValue,
+                            colorName,
+                            metaData: v.meta_data
+                          });
+                        }
+                          
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => setSelectedVariationId(selected ? null : v.id)}
+                              className={`flex flex-col items-center gap-1.5 p-2 rounded transition-all ${
+                                selected 
+                                  ? 'bg-primary/5' 
+                                  : 'bg-transparent hover:bg-gray-50'
+                              }`}
+                              style={{ 
+                                minWidth: '60px',
+                                border: selected ? '2px solid hsl(25, 24%, 61%)' : '1px solid #d1d5db'
+                              }}
+                            >
+                              <div
+                                className="w-8 h-8 rounded-full transition-all"
+                                style={{ 
+                                  backgroundColor: displayColor,
+                                  border: displayColor.toLowerCase() === '#ffffff' || displayColor.toLowerCase() === '#fff' || displayColor === '#cccccc' ? '1px solid #d1d5db' : 'none'
+                                }}
+                                title={`${colorName} (${displayColor})`}
+                              />
+                              <span className={`text-xs font-medium text-center ${selected ? 'text-primary' : 'text-gray-700'}`}>
+                                {colorName}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {/* Desktop: flex wrap */}
+                    <div className="hidden md:flex flex-wrap gap-3">
+                      {variations.map(v => {
+                        const selected = v.id === selectedVariationId;
+                        // Try multiple ways to get color value
+                        let colorValue = getVariationMeta(v, 'color_value');
+                        if (!colorValue && (v as any).color_value) {
+                          colorValue = (v as any).color_value;
+                        }
+                        // Normalize color value
+                        if (colorValue && typeof colorValue === 'string') {
+                          colorValue = colorValue.trim();
+                          // Add # if missing
+                          if (!colorValue.startsWith('#')) {
+                            colorValue = '#' + colorValue;
+                          }
+                          // Expand 3-digit hex to 6-digit
+                          if (/^#[0-9A-Fa-f]{3}$/i.test(colorValue)) {
+                            colorValue = '#' + colorValue[1] + colorValue[1] + colorValue[2] + colorValue[2] + colorValue[3] + colorValue[3];
+                          }
+                        }
+                        const colorName = getVariationMeta(v, 'color_name') || 
+                          (Array.isArray(v.attributes) && v.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
+                          "Color";
+                        // Validate hex color (6-digit or 3-digit)
+                        const isValidColor = colorValue && /^#[0-9A-Fa-f]{6}$/i.test(colorValue);
+                        const displayColor = isValidColor ? colorValue : '#cccccc';
+                        
+                        // Debug: log if color is missing
+                        if (!isValidColor && process.env.NODE_ENV === 'development') {
+                          console.log('Variation color missing or invalid:', {
+                            variationId: v.id,
+                            colorValue,
+                            colorName,
+                            metaData: v.meta_data
+                          });
+                        }
                         
                         return (
                           <button
                             key={v.id}
                             type="button"
                             onClick={() => setSelectedVariationId(selected ? null : v.id)}
-                            className={`relative flex flex-col items-center gap-2 p-3 rounded-lg border-2 transition-all ${
+                            className={`flex flex-col items-center gap-1.5 p-2 rounded transition-all ${
                               selected 
-                                ? 'border-primary ring-2 ring-primary ring-offset-2 bg-primary/5' 
-                                : 'border-gray-300 hover:border-primary/60 bg-white'
+                                ? 'bg-primary/5' 
+                                : 'bg-transparent hover:bg-gray-50'
                             }`}
-                            style={{ minWidth: '80px' }}
+                            style={{ 
+                              minWidth: '70px',
+                              border: selected ? '2px solid hsl(25, 24%, 61%)' : '1px solid #d1d5db'
+                            }}
                           >
-                            <div className="relative">
-                              <div
-                                className="w-12 h-12 rounded-full border-2 border-gray-200 shadow-sm"
-                                style={{ 
-                                  backgroundColor: displayColor,
-                                  borderColor: selected ? 'var(--primary)' : '#e5e7eb'
-                                }}
-                                title={colorName}
-                              />
-                              {selected && (
-                                <div className="absolute -top-1 -right-1 bg-primary text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow-md z-10">
-                                  ✓
-                                </div>
-                              )}
-                            </div>
+                            <div
+                              className="w-8 h-8 rounded-full transition-all"
+                              style={{ 
+                                backgroundColor: displayColor,
+                                border: displayColor.toLowerCase() === '#ffffff' || displayColor.toLowerCase() === '#fff' || displayColor === '#cccccc' ? '1px solid #d1d5db' : 'none'
+                              }}
+                              title={`${colorName} (${displayColor})`}
+                            />
                             <span className={`text-xs font-medium text-center ${selected ? 'text-primary' : 'text-gray-700'}`}>
                               {colorName}
                             </span>
