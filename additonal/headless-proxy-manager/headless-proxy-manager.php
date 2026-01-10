@@ -3818,6 +3818,69 @@
                 'desc_tip'      => true,
                 'description'   => __('Title for the variation description area.', $this->text_domain),
             ));
+
+            // Color Layout fields
+            woocommerce_wp_text_input(array(
+                'id'            => "hpm_color_value_{$loop}",
+                'name'          => "hpm_color_value[{$loop}]",
+                'value'         => get_post_meta($variation->ID, 'color_value', true),
+                'label'         => __('Color Value', $this->text_domain),
+                'type'          => 'text',
+                'wrapper_class' => 'form-row form-row-first',
+                'desc_tip'      => true,
+                'description'   => __('Hex color code (e.g., #FF5733) for Color Layout display.', $this->text_domain),
+                'custom_attributes' => array(
+                    'pattern' => '^#[0-9A-Fa-f]{6}$',
+                    'placeholder' => '#FF5733',
+                ),
+            ));
+
+            woocommerce_wp_text_input(array(
+                'id'            => "hpm_color_name_{$loop}",
+                'name'          => "hpm_color_name[{$loop}]",
+                'value'         => get_post_meta($variation->ID, 'color_name', true),
+                'label'         => __('Color Name', $this->text_domain),
+                'type'          => 'text',
+                'wrapper_class' => 'form-row form-row-last',
+                'desc_tip'      => true,
+                'description'   => __('Display name for this color (e.g., "Red", "Ocean Blue").', $this->text_domain),
+            ));
+            
+            // Add color picker script for this variation
+            ?>
+            <script>
+                jQuery(document).ready(function($) {
+                    var colorInput = $('#hpm_color_value_<?php echo $loop; ?>');
+                    if (colorInput.length && !colorInput.data('colorpicker-initialized')) {
+                        // Create color picker wrapper
+                        var wrapper = $('<div class="hpm-color-picker-wrapper" style="position: relative; display: inline-block; margin-left: 5px;"></div>');
+                        var colorPreview = $('<span class="hpm-color-preview" style="display: inline-block; width: 30px; height: 30px; border: 1px solid #ddd; border-radius: 3px; vertical-align: middle; cursor: pointer; background-color: ' + (colorInput.val() || '#ffffff') + ';"></span>');
+                        colorInput.after(wrapper);
+                        wrapper.append(colorPreview);
+                        
+                        // Update preview when input changes
+                        colorInput.on('input change', function() {
+                            var val = $(this).val();
+                            if (val && /^#[0-9A-Fa-f]{6}$/.test(val)) {
+                                colorPreview.css('background-color', val);
+                            }
+                        });
+                        
+                        // Open color picker on click
+                        colorPreview.on('click', function() {
+                            colorInput.focus().click();
+                        });
+                        
+                        // Initialize native color picker if available
+                        if (colorInput[0].type !== 'color') {
+                            colorInput.attr('type', 'color');
+                        }
+                        
+                        colorInput.data('colorpicker-initialized', true);
+                    }
+                });
+            </script>
+            <?php
         }
 
         public function save_variation_meta($variation_id, $index) {
@@ -3830,21 +3893,50 @@
             if (isset($_POST['hpm_description_title'][$index])) {
                 update_post_meta($variation_id, 'description_title', sanitize_text_field($_POST['hpm_description_title'][$index]));
             }
+            if (isset($_POST['hpm_color_value'][$index])) {
+                $color_value = sanitize_text_field($_POST['hpm_color_value'][$index]);
+                // Validate hex color format
+                if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color_value)) {
+                    update_post_meta($variation_id, 'color_value', $color_value);
+                } elseif (!empty($color_value)) {
+                    // Try to add # if missing
+                    $color_value = ltrim($color_value, '#');
+                    if (preg_match('/^[0-9A-Fa-f]{6}$/', $color_value)) {
+                        update_post_meta($variation_id, 'color_value', '#' . $color_value);
+                    }
+                } else {
+                    delete_post_meta($variation_id, 'color_value');
+                }
+            }
+            if (isset($_POST['hpm_color_name'][$index])) {
+                $color_name = sanitize_text_field($_POST['hpm_color_name'][$index]);
+                if (!empty($color_name)) {
+                    update_post_meta($variation_id, 'color_name', $color_name);
+                } else {
+                    delete_post_meta($variation_id, 'color_name');
+                }
+            }
         }
 
         public function inject_variation_meta($data, $product, $variation) {
             $layout_order = (int) get_post_meta($variation->get_id(), 'layout_order', true);
             $recommendation = (string) get_post_meta($variation->get_id(), 'recommendation', true);
             $description_title = (string) get_post_meta($variation->get_id(), 'description_title', true);
+            $color_value = (string) get_post_meta($variation->get_id(), 'color_value', true);
+            $color_name = (string) get_post_meta($variation->get_id(), 'color_name', true);
 
             $data['layout_order'] = $layout_order;
             $data['recommendation'] = $recommendation;
             $data['description_title'] = $description_title;
+            $data['color_value'] = $color_value;
+            $data['color_name'] = $color_name;
 
             // Ensure meta_data contains the fields for headless clients reading meta_data
             $data['meta_data'][] = array('key' => 'layout_order', 'value' => $layout_order);
             $data['meta_data'][] = array('key' => 'recommendation', 'value' => $recommendation);
             $data['meta_data'][] = array('key' => 'description_title', 'value' => $description_title);
+            $data['meta_data'][] = array('key' => 'color_value', 'value' => $color_value);
+            $data['meta_data'][] = array('key' => 'color_name', 'value' => $color_name);
 
             // Replace variation description with formatted/allowed HTML + shortcodes
             $data['variation_description'] = $this->format_description_for_output($variation);
@@ -3868,6 +3960,16 @@
                 'type'        => 'string',
                 'context'     => array('view', 'edit'),
             );
+            $schema['properties']['color_value'] = array(
+                'description' => __('Hex color code for Color Layout display.', $this->text_domain),
+                'type'        => 'string',
+                'context'     => array('view', 'edit'),
+            );
+            $schema['properties']['color_name'] = array(
+                'description' => __('Display name for the color.', $this->text_domain),
+                'type'        => 'string',
+                'context'     => array('view', 'edit'),
+            );
             return $schema;
         }
 
@@ -3875,6 +3977,8 @@
             $response->data['layout_order'] = (int) get_post_meta($object->get_id(), 'layout_order', true);
             $response->data['recommendation'] = (string) get_post_meta($object->get_id(), 'recommendation', true);
             $response->data['description_title'] = (string) get_post_meta($object->get_id(), 'description_title', true);
+            $response->data['color_value'] = (string) get_post_meta($object->get_id(), 'color_value', true);
+            $response->data['color_name'] = (string) get_post_meta($object->get_id(), 'color_name', true);
 
             // Ensure variation image URLs include a high-resolution variant for headless clients.
             // Some setups return a resized `image.src` which looks pixelated when displayed large.
@@ -3916,6 +4020,27 @@
             if (isset($request['description_title'])) {
                 update_post_meta($variation_id, 'description_title', sanitize_text_field($request['description_title']));
             }
+            if (isset($request['color_value'])) {
+                $color_value = sanitize_text_field($request['color_value']);
+                if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color_value)) {
+                    update_post_meta($variation_id, 'color_value', $color_value);
+                } elseif (!empty($color_value)) {
+                    $color_value = ltrim($color_value, '#');
+                    if (preg_match('/^[0-9A-Fa-f]{6}$/', $color_value)) {
+                        update_post_meta($variation_id, 'color_value', '#' . $color_value);
+                    }
+                } else {
+                    delete_post_meta($variation_id, 'color_value');
+                }
+            }
+            if (isset($request['color_name'])) {
+                $color_name = sanitize_text_field($request['color_name']);
+                if (!empty($color_name)) {
+                    update_post_meta($variation_id, 'color_name', $color_name);
+                } else {
+                    delete_post_meta($variation_id, 'color_name');
+                }
+            }
         }
 
         public function register_meta_visibility() {
@@ -3930,6 +4055,16 @@
                 'show_in_rest' => true,
             ));
             register_post_meta('product_variation', 'description_title', array(
+                'type'         => 'string',
+                'single'       => true,
+                'show_in_rest' => true,
+            ));
+            register_post_meta('product_variation', 'color_value', array(
+                'type'         => 'string',
+                'single'       => true,
+                'show_in_rest' => true,
+            ));
+            register_post_meta('product_variation', 'color_name', array(
                 'type'         => 'string',
                 'single'       => true,
                 'show_in_rest' => true,
@@ -4075,6 +4210,7 @@
                                             <option value="normal" <?php selected($options['default_layout'] ?? 'normal', 'normal'); ?>><?php _e('Normal Layout', $this->text_domain); ?></option>
                                             <option value="collection" <?php selected($options['default_layout'] ?? 'normal', 'collection'); ?>><?php _e('Collection Layout', $this->text_domain); ?></option>
                                             <option value="box" <?php selected($options['default_layout'] ?? 'normal', 'box'); ?>><?php _e('Box Layout', $this->text_domain); ?></option>
+                                            <option value="color" <?php selected($options['default_layout'] ?? 'normal', 'color'); ?>><?php _e('Color Layout', $this->text_domain); ?></option>
                                         </select>
                                     </td>
                                 </tr>
@@ -4155,6 +4291,7 @@
                             <option value="normal" <?php selected($meta['layout'] ?? 'normal', 'normal'); ?>><?php _e('Normal', $this->text_domain); ?></option>
                             <option value="collection" <?php selected($meta['layout'] ?? 'normal', 'collection'); ?>><?php _e('Collection', $this->text_domain); ?></option>
                             <option value="box" <?php selected($meta['layout'] ?? 'normal', 'box'); ?>><?php _e('Box', $this->text_domain); ?></option>
+                            <option value="color" <?php selected($meta['layout'] ?? 'normal', 'color'); ?>><?php _e('Color', $this->text_domain); ?></option>
                         </select>
                     </td>
                     <td>
@@ -4195,6 +4332,7 @@
                     <option value="normal" <?php selected($layout, 'normal'); ?>><?php _e('Normal Layout', $this->text_domain); ?></option>
                     <option value="collection" <?php selected($layout, 'collection'); ?>><?php _e('Collection Layout', $this->text_domain); ?></option>
                     <option value="box" <?php selected($layout, 'box'); ?>><?php _e('Box Layout', $this->text_domain); ?></option>
+                    <option value="color" <?php selected($layout, 'color'); ?>><?php _e('Color Layout', $this->text_domain); ?></option>
                 </select>
             </p>
             <div id="hpm_lm_width_settings" style="<?php echo $layout === 'box' ? '' : 'display: none;'; ?>">
@@ -4244,9 +4382,10 @@
             <div class="form-field">
                 <label for="hpm_lm_layout"><?php _e('Layout Type', $this->text_domain); ?></label>
                 <select name="hpm_lm_layout" id="hpm_lm_layout">
-                    <option value="normal"><?php _e('Normal Layout', $this->text_domain); ?></option>
-                    <option value="collection"><?php _e('Collection Layout', $this->text_domain); ?></option>
-                    <option value="box"><?php _e('Box Layout', $this->text_domain); ?></option>
+                    <option value="normal" <?php selected($meta['layout'] ?? 'normal', 'normal'); ?>><?php _e('Normal Layout', $this->text_domain); ?></option>
+                    <option value="collection" <?php selected($meta['layout'] ?? 'normal', 'collection'); ?>><?php _e('Collection Layout', $this->text_domain); ?></option>
+                    <option value="box" <?php selected($meta['layout'] ?? 'normal', 'box'); ?>><?php _e('Box Layout', $this->text_domain); ?></option>
+                    <option value="color" <?php selected($meta['layout'] ?? 'normal', 'color'); ?>><?php _e('Color Layout', $this->text_domain); ?></option>
                 </select>
             </div>
             <div class="form-field hpm-lm-width-fields" style="display: none;">
@@ -4281,6 +4420,7 @@
                         <option value="normal" <?php selected($meta['layout'] ?? 'normal', 'normal'); ?>><?php _e('Normal Layout', $this->text_domain); ?></option>
                         <option value="collection" <?php selected($meta['layout'] ?? 'normal', 'collection'); ?>><?php _e('Collection Layout', $this->text_domain); ?></option>
                         <option value="box" <?php selected($meta['layout'] ?? 'normal', 'box'); ?>><?php _e('Box Layout', $this->text_domain); ?></option>
+                        <option value="color" <?php selected($meta['layout'] ?? 'normal', 'color'); ?>><?php _e('Color Layout', $this->text_domain); ?></option>
                     </select>
                 </td>
             </tr>

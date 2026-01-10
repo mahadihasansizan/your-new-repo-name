@@ -1259,6 +1259,97 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                       </div>
                     </div>
                   </div>
+                ) : layoutSettings?.product_layout === 'color' ? (
+                  <div className="mb-4">
+                    {/* Color Layout - Color swatches with names */}
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="font-medium">
+                        Select a color{" "}
+                        {selectedVariationId == null && <span className="text-red-500">*</span>}
+                      </div>
+                      {selectedVariationId != null && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVariationId(null)}
+                          className="text-xs underline text-primary hover:opacity-80"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {variations.map(v => {
+                        const selected = v.id === selectedVariationId;
+                        const colorValue = getVariationMeta(v, 'color_value') || '#cccccc';
+                        const colorName = getVariationMeta(v, 'color_name') || 
+                          (Array.isArray(v.attributes) && v.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
+                          "Color";
+                        const isValidColor = /^#[0-9A-Fa-f]{6}$/i.test(colorValue);
+                        const displayColor = isValidColor ? colorValue : '#cccccc';
+                        
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => setSelectedVariationId(selected ? null : v.id)}
+                            className={`relative flex flex-col items-center gap-2 p-3 rounded-lg border-2 transition-all ${
+                              selected 
+                                ? 'border-primary ring-2 ring-primary ring-offset-2 bg-primary/5' 
+                                : 'border-gray-300 hover:border-primary/60 bg-white'
+                            }`}
+                            style={{ minWidth: '80px' }}
+                          >
+                            <div className="relative">
+                              <div
+                                className="w-12 h-12 rounded-full border-2 border-gray-200 shadow-sm"
+                                style={{ 
+                                  backgroundColor: displayColor,
+                                  borderColor: selected ? 'var(--primary)' : '#e5e7eb'
+                                }}
+                                title={colorName}
+                              />
+                              {selected && (
+                                <div className="absolute -top-1 -right-1 bg-primary text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow-md z-10">
+                                  ✓
+                                </div>
+                              )}
+                            </div>
+                            <span className={`text-xs font-medium text-center ${selected ? 'text-primary' : 'text-gray-700'}`}>
+                              {colorName}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {selectedVariationId != null && (() => {
+                      const selectedVar = variations.find(v => v.id === selectedVariationId);
+                      if (!selectedVar) return null;
+                      const onSale = !!(selectedVar.sale_price && selectedVar.sale_price !== "" && selectedVar.sale_price !== selectedVar.regular_price);
+                      return (
+                        <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="font-semibold text-sm">
+                              {getVariationMeta(selectedVar, 'color_name') || 
+                               (Array.isArray(selectedVar.attributes) && selectedVar.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
+                               "Selected Color"}
+                            </span>
+                            <span className="text-primary font-semibold">
+                              {onSale ? (
+                                <>{formatBDT(Number(selectedVar.sale_price) || Number(selectedVar.price) || 0)}</>
+                              ) : (
+                                <>{formatBDT(Number(selectedVar.price) || Number(selectedVar.regular_price) || 0)}</>
+                              )}
+                            </span>
+                          </div>
+                          {selectedVar.stock_status === 'instock' ? (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-800">In stock</span>
+                          ) : (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800">Out of stock</span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
                 ) : (
                   /* Normal Layout - Original variation display */
                   <div ref={variationBoxRef} className="mb-4 flex flex-col gap-3">
