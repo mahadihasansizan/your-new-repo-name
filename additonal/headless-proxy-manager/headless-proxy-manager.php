@@ -785,14 +785,41 @@
         /**
          * Get SEO data by route path
          */
+        /**
+         * Normalize pathname for SEO lookup
+         * - Ensures it starts with "/"
+         * - Removes trailing slash except for root "/"
+         * - Strips query strings and hash
+         */
+        private function hseo_normalize_path($pathname) {
+            // Remove query string and hash
+            $path = $pathname;
+            if (($pos = strpos($path, '?')) !== false) {
+                $path = substr($path, 0, $pos);
+            }
+            if (($pos = strpos($path, '#')) !== false) {
+                $path = substr($path, 0, $pos);
+            }
+            
+            // Ensure it starts with "/"
+            $normalized = '/' . ltrim($path, '/');
+            
+            // Remove trailing slash except for root
+            if (strlen($normalized) > 1 && substr($normalized, -1) === '/') {
+                $normalized = rtrim($normalized, '/');
+            }
+            
+            return $normalized;
+        }
+        
         public function hseo_get_data($request) {
             $path = $request->get_param('path');
             if (empty($path)) {
                 return new WP_Error('missing_path', 'Path parameter is required', array('status' => 400));
             }
             
-            // Normalize path
-            $path = '/' . ltrim($path, '/');
+            // Normalize path (remove trailing slashes, query strings, hash)
+            $path = $this->hseo_normalize_path($path);
             
             global $wpdb;
             $table_name = $wpdb->prefix . 'hseo_data';
@@ -1081,25 +1108,31 @@
         /**
          * Get route path for object
          */
+        /**
+         * Get route path for object
+         */
         private function hseo_get_path_for_object($object_id, $object_type) {
+            $path = '/';
+            
             if ($object_type === 'product') {
                 $product = wc_get_product($object_id);
                 if ($product) {
-                    return '/product/' . $product->get_slug();
+                    $path = '/product/' . $product->get_slug();
                 }
             } elseif ($object_type === 'product_cat') {
                 $term = get_term($object_id, 'product_cat');
                 if ($term && !is_wp_error($term)) {
-                    return '/categories/' . $term->slug;
+                    $path = '/categories/' . $term->slug;
                 }
             } else {
                 $post = get_post($object_id);
                 if ($post) {
-                    return '/' . $post->post_name;
+                    $path = '/' . $post->post_name;
                 }
             }
             
-            return '/';
+            // Normalize the path to ensure consistency
+            return $this->hseo_normalize_path($path);
         }
         
         /**
@@ -1164,12 +1197,117 @@
             $faq_data = $seo_data && !empty($seo_data['faq_data']) ? json_decode($seo_data['faq_data'], true) : array();
             
             $meta_box_file = plugin_dir_path(__FILE__) . 'hseo/admin-meta-box.php';
-            if (file_exists($meta_box_file)) {
+            if (file_exists($meta_box_file) && filesize($meta_box_file) > 100) {
+                // Include the meta box template file (variables are in scope)
                 include $meta_box_file;
             } else {
-                // Fallback: render inline if file doesn't exist
+                // Fallback: render inline if file doesn't exist or is invalid
                 $this->render_hseo_meta_box_inline($post, $seo_data, $meta_title, $meta_description, $meta_keywords, $og_title, $og_description, $og_image, $twitter_title, $twitter_description, $canonical_url, $robots_index, $robots_follow, $schema_data, $faq_data);
             }
+        }
+        
+        /**
+         * Render HSEO meta box inline (fallback if admin-meta-box.php doesn't exist)
+         */
+        private function render_hseo_meta_box_inline($post, $seo_data, $meta_title, $meta_description, $meta_keywords, $og_title, $og_description, $og_image, $twitter_title, $twitter_description, $canonical_url, $robots_index, $robots_follow, $schema_data, $faq_data) {
+            ?>
+            <div class="hseo-meta-box">
+                <p><strong>Basic SEO</strong></p>
+                <table class="form-table">
+                    <tr>
+                        <th><label for="hseo_meta_title">Meta Title</label></th>
+                        <td><input type="text" id="hseo_meta_title" name="hseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_meta_description">Meta Description</label></th>
+                        <td><textarea id="hseo_meta_description" name="hseo_meta_description" rows="3" class="large-text"><?php echo esc_textarea($meta_description); ?></textarea></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_meta_keywords">Meta Keywords</label></th>
+                        <td><input type="text" id="hseo_meta_keywords" name="hseo_meta_keywords" value="<?php echo esc_attr($meta_keywords); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_canonical_url">Canonical URL</label></th>
+                        <td><input type="url" id="hseo_canonical_url" name="hseo_canonical_url" value="<?php echo esc_url($canonical_url); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label>Robots</label></th>
+                        <td>
+                            <label><input type="radio" name="hseo_robots_index" value="index" <?php checked($robots_index, 'index'); ?> /> Index</label>
+                            <label><input type="radio" name="hseo_robots_index" value="noindex" <?php checked($robots_index, 'noindex'); ?> /> Noindex</label>
+                            <br />
+                            <label><input type="radio" name="hseo_robots_follow" value="follow" <?php checked($robots_follow, 'follow'); ?> /> Follow</label>
+                            <label><input type="radio" name="hseo_robots_follow" value="nofollow" <?php checked($robots_follow, 'nofollow'); ?> /> Nofollow</label>
+                        </td>
+                    </tr>
+                </table>
+                
+                <p><strong>Open Graph (Facebook)</strong></p>
+                <table class="form-table">
+                    <tr>
+                        <th><label for="hseo_og_title">OG Title</label></th>
+                        <td><input type="text" id="hseo_og_title" name="hseo_og_title" value="<?php echo esc_attr($og_title); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_og_description">OG Description</label></th>
+                        <td><textarea id="hseo_og_description" name="hseo_og_description" rows="3" class="large-text"><?php echo esc_textarea($og_description); ?></textarea></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_og_image">OG Image</label></th>
+                        <td><input type="url" id="hseo_og_image" name="hseo_og_image" value="<?php echo esc_url($og_image); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_og_type">OG Type</label></th>
+                        <td>
+                            <select id="hseo_og_type" name="hseo_og_type">
+                                <option value="website" <?php selected($seo_data['og_type'] ?? 'website', 'website'); ?>>Website</option>
+                                <option value="article" <?php selected($seo_data['og_type'] ?? 'website', 'article'); ?>>Article</option>
+                                <option value="product" <?php selected($seo_data['og_type'] ?? 'website', 'product'); ?>>Product</option>
+                            </select>
+                        </td>
+                    </tr>
+                </table>
+                
+                <p><strong>Twitter Card</strong></p>
+                <table class="form-table">
+                    <tr>
+                        <th><label for="hseo_twitter_title">Twitter Title</label></th>
+                        <td><input type="text" id="hseo_twitter_title" name="hseo_twitter_title" value="<?php echo esc_attr($twitter_title); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_twitter_description">Twitter Description</label></th>
+                        <td><textarea id="hseo_twitter_description" name="hseo_twitter_description" rows="3" class="large-text"><?php echo esc_textarea($twitter_description); ?></textarea></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_twitter_image">Twitter Image</label></th>
+                        <td><input type="url" id="hseo_twitter_image" name="hseo_twitter_image" value="<?php echo esc_url($seo_data['twitter_image'] ?? ''); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_twitter_card">Twitter Card Type</label></th>
+                        <td>
+                            <select id="hseo_twitter_card" name="hseo_twitter_card">
+                                <option value="summary_large_image" <?php selected($seo_data['twitter_card'] ?? 'summary_large_image', 'summary_large_image'); ?>>Summary Large Image</option>
+                                <option value="summary" <?php selected($seo_data['twitter_card'] ?? 'summary_large_image', 'summary'); ?>>Summary</option>
+                            </select>
+                        </td>
+                    </tr>
+                </table>
+                
+                <?php if ($post->post_type === 'product'): ?>
+                <p><strong>Structured Data (Products Only)</strong></p>
+                <table class="form-table">
+                    <tr>
+                        <th><label for="hseo_schema_data">Schema JSON-LD</label></th>
+                        <td><textarea id="hseo_schema_data" name="hseo_schema_data" rows="8" class="large-text code"><?php echo esc_textarea($schema_data ? json_encode($schema_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : ''); ?></textarea></td>
+                    </tr>
+                    <tr>
+                        <th><label for="hseo_faq_data">FAQ Data</label></th>
+                        <td><textarea id="hseo_faq_data" name="hseo_faq_data" rows="8" class="large-text code"><?php echo esc_textarea($faq_data ? json_encode($faq_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : ''); ?></textarea></td>
+                    </tr>
+                </table>
+                <?php endif; ?>
+            </div>
+            <?php
         }
         
         /**
@@ -1546,22 +1684,9 @@
                 }
             }
             
-            // Fallback: Get request URI
+            // Fallback: Get request URI and normalize it
             $request_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
-            
-            // Remove query string
-            $path = strtok($request_uri, '?');
-            
-            // Remove leading/trailing slashes and normalize
-            $path = trim($path, '/');
-            
-            // If empty, it's homepage
-            if (empty($path)) {
-                return '/';
-            }
-            
-            // Return normalized path
-            return '/' . $path;
+            return $this->hseo_normalize_path($request_uri);
         }
 
         /**

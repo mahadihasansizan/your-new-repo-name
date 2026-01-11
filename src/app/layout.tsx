@@ -37,8 +37,8 @@ const quattrocentoSans = Quattrocento_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "KitchenHero",
-  description: "High-quality WooCommerce products built for Next.js",
+  title: "Mychicora ",
+  description: "Explore premium products from our Store.",
 };
 
 export default function RootLayout({

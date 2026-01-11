@@ -1,5 +1,6 @@
 import { proxyRequest } from './woocommerce';
 import { getSiteUrl } from './utils';
+import { WP_PROXY_BASE_URL } from './config';
 
 /**
  * Headless SEO (HSEO) Head Data Interface
@@ -37,21 +38,33 @@ export const getHSEOHead = async (path: string): Promise<HSEOHeadData | null> =>
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
 
     // HSEO REST API endpoint (via headless-proxy namespace)
-    const WP_PROXY_BASE = process.env.NEXT_PUBLIC_WP_PROXY_BASE_URL || '';
+    // Use config import to ensure consistency with other API calls
+    const WP_PROXY_BASE = WP_PROXY_BASE_URL || '';
 
     // Skip HSEO fetch during build if no base URL is configured
-    if (!WP_PROXY_BASE || typeof window === 'undefined') {
+    if (!WP_PROXY_BASE) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('[HSEO] WP_PROXY_BASE_URL not configured. Skipping SEO fetch.');
+      }
       return null;
     }
 
     // Ensure we have an absolute URL
     let endpoint: string;
     if (WP_PROXY_BASE.startsWith('http')) {
-      endpoint = `${WP_PROXY_BASE}/hseo/get?path=${encodeURIComponent(normalizedPath)}`;
+      // Remove trailing slash if present, then append endpoint
+      const base = WP_PROXY_BASE.replace(/\/+$/, '');
+      endpoint = `${base}/hseo/get?path=${encodeURIComponent(normalizedPath)}`;
     } else {
       // During SSR, use site URL as base
       const siteUrl = getSiteUrl();
-      endpoint = `${siteUrl}${WP_PROXY_BASE}/hseo/get?path=${encodeURIComponent(normalizedPath)}`;
+      const base = WP_PROXY_BASE.startsWith('/') ? WP_PROXY_BASE : `/${WP_PROXY_BASE}`;
+      endpoint = `${siteUrl}${base}/hseo/get?path=${encodeURIComponent(normalizedPath)}`;
+    }
+
+    // Debug log in development
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[HSEO] Fetching SEO data from: ${endpoint}`);
     }
 
     // Add timeout to prevent hanging during build
@@ -84,11 +97,27 @@ export const getHSEOHead = async (path: string): Promise<HSEOHeadData | null> =>
       // Check if response is an error object
       if (data && data.code && data.message) {
         // WordPress REST API error format
+        if (process.env.NODE_ENV === 'development') {
+          console.warn(`[HSEO] API returned error for path "${path}":`, data.message);
+        }
         return null;
       }
 
       if (!data) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn(`[HSEO] Empty response for path "${path}"`);
+        }
         return null;
+      }
+
+      // Debug log in development
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[HSEO] Successfully fetched SEO data for path "${path}":`, {
+          title: data.title,
+          hasDescription: !!data.description,
+          hasOgImage: !!data.og_image,
+          jsonLdCount: Array.isArray(data.json_ld) ? data.json_ld.length : 0,
+        });
       }
 
       // Build HSEOHeadData object
