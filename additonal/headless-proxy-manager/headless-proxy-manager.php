@@ -127,9 +127,25 @@
             
             // Homepage SEO Settings (like Yoast SEO)
             add_settings_section('hpm_brand_seo', __('Homepage SEO Settings', $this->text_domain), array($this, 'brand_seo_section_callback'), 'headless-proxy-manager-brand');
-            add_settings_field('homepage_seo_title', __('Homepage SEO Title', $this->text_domain), array($this, 'homepage_seo_title_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
-            add_settings_field('homepage_seo_description', __('Homepage SEO Description', $this->text_domain), array($this, 'homepage_seo_description_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
-            add_settings_field('homepage_seo_image', __('Homepage SEO Feature Image', $this->text_domain), array($this, 'homepage_seo_image_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            
+            // Basic SEO
+            add_settings_field('homepage_seo_title', __('Meta Title', $this->text_domain), array($this, 'homepage_seo_title_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_seo_description', __('Meta Description', $this->text_domain), array($this, 'homepage_seo_description_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_seo_keywords', __('Meta Keywords', $this->text_domain), array($this, 'homepage_seo_keywords_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_canonical_url', __('Canonical URL', $this->text_domain), array($this, 'homepage_canonical_url_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_robots', __('Robots', $this->text_domain), array($this, 'homepage_robots_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            
+            // Open Graph
+            add_settings_field('homepage_og_title', __('OG Title', $this->text_domain), array($this, 'homepage_og_title_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_og_description', __('OG Description', $this->text_domain), array($this, 'homepage_og_description_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_seo_image', __('OG Image', $this->text_domain), array($this, 'homepage_seo_image_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_og_type', __('OG Type', $this->text_domain), array($this, 'homepage_og_type_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            
+            // Twitter Card
+            add_settings_field('homepage_twitter_title', __('Twitter Title', $this->text_domain), array($this, 'homepage_twitter_title_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_twitter_description', __('Twitter Description', $this->text_domain), array($this, 'homepage_twitter_description_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_twitter_image', __('Twitter Image', $this->text_domain), array($this, 'homepage_twitter_image_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
+            add_settings_field('homepage_twitter_card', __('Twitter Card Type', $this->text_domain), array($this, 'homepage_twitter_card_callback'), 'headless-proxy-manager-brand', 'hpm_brand_seo');
         }
 
         public function sanitize_settings($input) {
@@ -154,10 +170,25 @@
             $sanitized['primary_color'] = sanitize_hex_color($input['primary_color'] ?? '#0ea5e9');
             $sanitized['secondary_color'] = sanitize_hex_color($input['secondary_color'] ?? '#1f2937');
             $sanitized['brand_font'] = sanitize_text_field($input['brand_font'] ?? 'Inter, Arial, sans-serif');
-            // Homepage SEO fields
+            // Homepage SEO fields - Basic
             $sanitized['homepage_seo_title'] = sanitize_text_field($input['homepage_seo_title'] ?? '');
             $sanitized['homepage_seo_description'] = sanitize_textarea_field($input['homepage_seo_description'] ?? '');
+            $sanitized['homepage_seo_keywords'] = sanitize_text_field($input['homepage_seo_keywords'] ?? '');
+            $sanitized['homepage_canonical_url'] = esc_url_raw($input['homepage_canonical_url'] ?? '');
+            $sanitized['homepage_robots_index'] = sanitize_text_field($input['homepage_robots_index'] ?? 'index');
+            $sanitized['homepage_robots_follow'] = sanitize_text_field($input['homepage_robots_follow'] ?? 'follow');
+            
+            // Open Graph
+            $sanitized['homepage_og_title'] = sanitize_text_field($input['homepage_og_title'] ?? '');
+            $sanitized['homepage_og_description'] = sanitize_textarea_field($input['homepage_og_description'] ?? '');
             $sanitized['homepage_seo_image'] = esc_url_raw($input['homepage_seo_image'] ?? '');
+            $sanitized['homepage_og_type'] = sanitize_text_field($input['homepage_og_type'] ?? 'website');
+            
+            // Twitter
+            $sanitized['homepage_twitter_title'] = sanitize_text_field($input['homepage_twitter_title'] ?? '');
+            $sanitized['homepage_twitter_description'] = sanitize_textarea_field($input['homepage_twitter_description'] ?? '');
+            $sanitized['homepage_twitter_image'] = esc_url_raw($input['homepage_twitter_image'] ?? '');
+            $sanitized['homepage_twitter_card'] = sanitize_text_field($input['homepage_twitter_card'] ?? 'summary_large_image');
             return $sanitized;
         }
 
@@ -264,21 +295,21 @@
         }
 
         public function brand_seo_section_callback() {
-            echo '<p>' . esc_html__('Configure SEO settings for your homepage. These will be used when no specific SEO data is set for individual pages.', $this->text_domain) . '</p>';
+            echo '<p>' . esc_html__('Configure comprehensive SEO settings for your homepage including meta tags, Open Graph, and Twitter Card data. These settings will be used for the homepage route ("/").', $this->text_domain) . '</p>';
         }
 
         public function homepage_seo_title_callback() {
             $options = get_option('headless_proxy_brand_settings', array());
             $value = $options['homepage_seo_title'] ?? '';
             echo '<input type="text" name="headless_proxy_brand_settings[homepage_seo_title]" value="' . esc_attr($value) . '" class="regular-text" />';
-            echo '<p class="description">' . esc_html__('SEO title for the homepage (recommended: 50-60 characters).', $this->text_domain) . '</p>';
+            echo '<p class="description">' . esc_html__('Meta title for the homepage (recommended: 50-60 characters).', $this->text_domain) . '</p>';
         }
 
         public function homepage_seo_description_callback() {
             $options = get_option('headless_proxy_brand_settings', array());
             $value = $options['homepage_seo_description'] ?? '';
             echo '<textarea name="headless_proxy_brand_settings[homepage_seo_description]" rows="3" cols="50" class="large-text">' . esc_textarea($value) . '</textarea>';
-            echo '<p class="description">' . esc_html__('SEO description for the homepage (recommended: 120-160 characters).', $this->text_domain) . '</p>';
+            echo '<p class="description">' . esc_html__('Meta description for the homepage (recommended: 120-160 characters).', $this->text_domain) . '</p>';
         }
 
         public function homepage_seo_image_callback() {
@@ -316,6 +347,131 @@
                     });
                 });
             </script>
+            <?php
+        }
+
+        public function homepage_seo_keywords_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_seo_keywords'] ?? '';
+            echo '<input type="text" name="headless_proxy_brand_settings[homepage_seo_keywords]" value="' . esc_attr($value) . '" class="regular-text" />';
+            echo '<p class="description">' . esc_html__('Comma-separated keywords for the homepage.', $this->text_domain) . '</p>';
+        }
+
+        public function homepage_canonical_url_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_canonical_url'] ?? '';
+            echo '<input type="url" name="headless_proxy_brand_settings[homepage_canonical_url]" value="' . esc_attr($value) . '" class="regular-text" placeholder="' . esc_attr(home_url()) . '" />';
+            echo '<p class="description">' . esc_html__('Canonical URL for the homepage (leave empty for auto-generated).', $this->text_domain) . '</p>';
+        }
+
+        public function homepage_robots_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $robots_index = $options['homepage_robots_index'] ?? 'index';
+            $robots_follow = $options['homepage_robots_follow'] ?? 'follow';
+            ?>
+            <fieldset>
+                <legend class="screen-reader-text"><?php esc_html_e('Indexing', $this->text_domain); ?></legend>
+                <label><input type="radio" name="headless_proxy_brand_settings[homepage_robots_index]" value="index" <?php checked($robots_index, 'index'); ?> /> <?php esc_html_e('Index', $this->text_domain); ?></label>
+                <label style="margin-left: 20px;"><input type="radio" name="headless_proxy_brand_settings[homepage_robots_index]" value="noindex" <?php checked($robots_index, 'noindex'); ?> /> <?php esc_html_e('Noindex', $this->text_domain); ?></label>
+            </fieldset>
+            <fieldset style="margin-top: 10px;">
+                <legend class="screen-reader-text"><?php esc_html_e('Following', $this->text_domain); ?></legend>
+                <label><input type="radio" name="headless_proxy_brand_settings[homepage_robots_follow]" value="follow" <?php checked($robots_follow, 'follow'); ?> /> <?php esc_html_e('Follow', $this->text_domain); ?></label>
+                <label style="margin-left: 20px;"><input type="radio" name="headless_proxy_brand_settings[homepage_robots_follow]" value="nofollow" <?php checked($robots_follow, 'nofollow'); ?> /> <?php esc_html_e('Nofollow', $this->text_domain); ?></label>
+            </fieldset>
+            <p class="description"><?php esc_html_e('Control how search engines index and follow links on the homepage.', $this->text_domain); ?></p>
+            <?php
+        }
+
+        public function homepage_og_title_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_og_title'] ?? '';
+            echo '<input type="text" name="headless_proxy_brand_settings[homepage_og_title]" value="' . esc_attr($value) . '" class="regular-text" />';
+            echo '<p class="description">' . esc_html__('Open Graph title for social media sharing (leave empty to use meta title).', $this->text_domain) . '</p>';
+        }
+
+        public function homepage_og_description_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_og_description'] ?? '';
+            echo '<textarea name="headless_proxy_brand_settings[homepage_og_description]" rows="3" cols="50" class="large-text">' . esc_textarea($value) . '</textarea>';
+            echo '<p class="description">' . esc_html__('Open Graph description for social media sharing (leave empty to use meta description).', $this->text_domain) . '</p>';
+        }
+
+        public function homepage_og_type_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_og_type'] ?? 'website';
+            ?>
+            <select name="headless_proxy_brand_settings[homepage_og_type]">
+                <option value="website" <?php selected($value, 'website'); ?>><?php esc_html_e('Website', $this->text_domain); ?></option>
+                <option value="article" <?php selected($value, 'article'); ?>><?php esc_html_e('Article', $this->text_domain); ?></option>
+                <option value="product" <?php selected($value, 'product'); ?>><?php esc_html_e('Product', $this->text_domain); ?></option>
+            </select>
+            <p class="description"><?php esc_html_e('Open Graph type for the homepage.', $this->text_domain); ?></p>
+            <?php
+        }
+
+        public function homepage_twitter_title_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_twitter_title'] ?? '';
+            echo '<input type="text" name="headless_proxy_brand_settings[homepage_twitter_title]" value="' . esc_attr($value) . '" class="regular-text" />';
+            echo '<p class="description">' . esc_html__('Twitter Card title (leave empty to use OG title).', $this->text_domain) . '</p>';
+        }
+
+        public function homepage_twitter_description_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_twitter_description'] ?? '';
+            echo '<textarea name="headless_proxy_brand_settings[homepage_twitter_description]" rows="3" cols="50" class="large-text">' . esc_textarea($value) . '</textarea>';
+            echo '<p class="description">' . esc_html__('Twitter Card description (leave empty to use OG description).', $this->text_domain) . '</p>';
+        }
+
+        public function homepage_twitter_image_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_twitter_image'] ?? '';
+            ?>
+            <input type="url" name="headless_proxy_brand_settings[homepage_twitter_image]" value="<?php echo esc_attr($value); ?>" class="regular-text" placeholder="https://example.com/image.jpg" />
+            <button type="button" class="button" id="hpm-select-twitter-image"><?php esc_html_e('Select Image', $this->text_domain); ?></button>
+            <?php if ($value): ?>
+                <div style="margin-top: 10px;">
+                    <img src="<?php echo esc_url($value); ?>" style="max-width: 300px; height: auto;" alt="Twitter Image Preview" />
+                </div>
+            <?php endif; ?>
+            <p class="description"><?php esc_html_e('Twitter Card image (leave empty to use OG image). Recommended: 1200x630px.', $this->text_domain); ?></p>
+            <script>
+                jQuery(function($){
+                    $('#hpm-select-twitter-image').on('click', function(e){
+                        e.preventDefault();
+                        var input = $('input[name="headless_proxy_brand_settings[homepage_twitter_image]"]');
+                        var frame = wp.media({
+                            title: '<?php esc_html_e('Select Twitter Image', $this->text_domain); ?>',
+                            button: { text: '<?php esc_html_e('Use this image', $this->text_domain); ?>' },
+                            multiple: false
+                        });
+                        frame.on('select', function(){
+                            var attachment = frame.state().get('selection').first().toJSON();
+                            input.val(attachment.url);
+                            if (input.next('.hpm-image-preview').length) {
+                                input.next('.hpm-image-preview').remove();
+                            }
+                            input.after('<div class="hpm-image-preview" style="margin-top: 10px;"><img src="' + attachment.url + '" style="max-width: 300px; height: auto;" alt="Twitter Image Preview" /></div>');
+                        });
+                        frame.open();
+                    });
+                });
+            </script>
+            <?php
+        }
+
+        public function homepage_twitter_card_callback() {
+            $options = get_option('headless_proxy_brand_settings', array());
+            $value = $options['homepage_twitter_card'] ?? 'summary_large_image';
+            ?>
+            <select name="headless_proxy_brand_settings[homepage_twitter_card]">
+                <option value="summary_large_image" <?php selected($value, 'summary_large_image'); ?>><?php esc_html_e('Summary Large Image', $this->text_domain); ?></option>
+                <option value="summary" <?php selected($value, 'summary'); ?>><?php esc_html_e('Summary', $this->text_domain); ?></option>
+                <option value="player" <?php selected($value, 'player'); ?>><?php esc_html_e('Player', $this->text_domain); ?></option>
+                <option value="app" <?php selected($value, 'app'); ?>><?php esc_html_e('App', $this->text_domain); ?></option>
+            </select>
+            <p class="description"><?php esc_html_e('Twitter Card type for the homepage.', $this->text_domain); ?></p>
             <?php
         }
 
@@ -821,6 +977,20 @@
             // Normalize path (remove trailing slashes, query strings, hash)
             $path = $this->hseo_normalize_path($path);
             
+            // Check if this is homepage - use brand settings
+            if ($path === '/') {
+                $seo_data = $this->hseo_get_homepage_data();
+                if ($seo_data) {
+                    // Build response with all SEO data
+                    $response = $this->hseo_build_response($seo_data, $path);
+                    if (is_wp_error($response)) {
+                        return $response;
+                    }
+                    return $response;
+                }
+                // If no homepage data in brand settings, continue to check database
+            }
+            
             global $wpdb;
             $table_name = $wpdb->prefix . 'hseo_data';
             
@@ -1053,6 +1223,11 @@
          * Get SEO data by path (try to match product/page by slug)
          */
         private function hseo_get_data_by_path($path) {
+            // Check if this is homepage - use brand settings
+            if ($path === '/') {
+                return $this->hseo_get_homepage_data();
+            }
+            
             global $wpdb;
             $table_name = $wpdb->prefix . 'hseo_data';
             
@@ -1692,30 +1867,58 @@
         /**
          * Get homepage SEO data from brand settings
          */
+        /**
+         * Get homepage SEO data from brand settings
+         * Returns SEO data configured in Brand Settings page
+         */
         private function hseo_get_homepage_data() {
             $brand_settings = $this->get_brand_settings();
-            
-            if (empty($brand_settings['homepage_seo_title']) && empty($brand_settings['homepage_seo_description'])) {
-                return null;
-            }
-            
             $site_url = home_url();
             $site_name = get_bloginfo('name');
+            $site_description = get_bloginfo('description');
             
+            // Use brand settings if available, otherwise fall back to site defaults
+            $meta_title = !empty($brand_settings['homepage_seo_title']) ? $brand_settings['homepage_seo_title'] : $site_name;
+            $meta_description = !empty($brand_settings['homepage_seo_description']) ? $brand_settings['homepage_seo_description'] : $site_description;
+            $meta_keywords = $brand_settings['homepage_seo_keywords'] ?? '';
+            $canonical_url = !empty($brand_settings['homepage_canonical_url']) ? $brand_settings['homepage_canonical_url'] : $site_url;
+            
+            // Open Graph - use OG-specific values if set, otherwise fall back to meta values
+            $og_title = !empty($brand_settings['homepage_og_title']) ? $brand_settings['homepage_og_title'] : $meta_title;
+            $og_description = !empty($brand_settings['homepage_og_description']) ? $brand_settings['homepage_og_description'] : $meta_description;
+            $og_image = $brand_settings['homepage_seo_image'] ?? '';
+            $og_type = $brand_settings['homepage_og_type'] ?? 'website';
+            
+            // Twitter - use Twitter-specific values if set, otherwise fall back to OG values
+            $twitter_title = !empty($brand_settings['homepage_twitter_title']) ? $brand_settings['homepage_twitter_title'] : $og_title;
+            $twitter_description = !empty($brand_settings['homepage_twitter_description']) ? $brand_settings['homepage_twitter_description'] : $og_description;
+            $twitter_image = !empty($brand_settings['homepage_twitter_image']) ? $brand_settings['homepage_twitter_image'] : $og_image;
+            $twitter_card = $brand_settings['homepage_twitter_card'] ?? 'summary_large_image';
+            
+            // Robots
+            $robots_index = $brand_settings['homepage_robots_index'] ?? 'index';
+            $robots_follow = $brand_settings['homepage_robots_follow'] ?? 'follow';
+            
+            // Always return data (even if empty, so frontend can use defaults)
             return array(
                 'object_id' => 0,
                 'object_type' => 'homepage',
-                'meta_title' => !empty($brand_settings['homepage_seo_title']) ? $brand_settings['homepage_seo_title'] : $site_name,
-                'meta_description' => !empty($brand_settings['homepage_seo_description']) ? $brand_settings['homepage_seo_description'] : get_bloginfo('description'),
-                'meta_keywords' => '',
-                'canonical_url' => $site_url,
-                'og_title' => !empty($brand_settings['homepage_seo_title']) ? $brand_settings['homepage_seo_title'] : $site_name,
-                'og_description' => !empty($brand_settings['homepage_seo_description']) ? $brand_settings['homepage_seo_description'] : get_bloginfo('description'),
-                'og_image' => !empty($brand_settings['homepage_seo_image']) ? $brand_settings['homepage_seo_image'] : '',
-                'og_type' => 'website',
-                'twitter_card' => 'summary_large_image',
-                'robots_index' => 'index',
-                'robots_follow' => 'follow',
+                'route_path' => '/',
+                'meta_title' => $meta_title,
+                'meta_description' => $meta_description,
+                'meta_keywords' => $meta_keywords,
+                'canonical_url' => $canonical_url,
+                'og_title' => $og_title,
+                'og_description' => $og_description,
+                'og_image' => $og_image,
+                'og_type' => $og_type,
+                'og_url' => $site_url,
+                'twitter_title' => $twitter_title,
+                'twitter_description' => $twitter_description,
+                'twitter_image' => $twitter_image,
+                'twitter_card' => $twitter_card,
+                'robots_index' => $robots_index,
+                'robots_follow' => $robots_follow,
                 'schema_data' => '',
                 'faq_data' => '',
             );
@@ -3186,6 +3389,23 @@
                 'primary_color' => $options['primary_color'] ?? '#0ea5e9',
                 'secondary_color' => $options['secondary_color'] ?? '#1f2937',
                 'brand_font' => $options['brand_font'] ?? 'Inter, Arial, sans-serif',
+                // Basic SEO
+                'homepage_seo_title' => $options['homepage_seo_title'] ?? '',
+                'homepage_seo_description' => $options['homepage_seo_description'] ?? '',
+                'homepage_seo_keywords' => $options['homepage_seo_keywords'] ?? '',
+                'homepage_canonical_url' => $options['homepage_canonical_url'] ?? '',
+                'homepage_robots_index' => $options['homepage_robots_index'] ?? 'index',
+                'homepage_robots_follow' => $options['homepage_robots_follow'] ?? 'follow',
+                // Open Graph
+                'homepage_og_title' => $options['homepage_og_title'] ?? '',
+                'homepage_og_description' => $options['homepage_og_description'] ?? '',
+                'homepage_seo_image' => $options['homepage_seo_image'] ?? '',
+                'homepage_og_type' => $options['homepage_og_type'] ?? 'website',
+                // Twitter
+                'homepage_twitter_title' => $options['homepage_twitter_title'] ?? '',
+                'homepage_twitter_description' => $options['homepage_twitter_description'] ?? '',
+                'homepage_twitter_image' => $options['homepage_twitter_image'] ?? '',
+                'homepage_twitter_card' => $options['homepage_twitter_card'] ?? 'summary_large_image',
             );
         }
 

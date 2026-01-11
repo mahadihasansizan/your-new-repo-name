@@ -11,9 +11,15 @@ import { normalizeOpenGraphType, normalizeTwitterCard } from '@/lib/metadata-uti
 
 const buildMetadataFromSeo = (seoData: HSEOHeadData | null): Metadata => {
   const siteUrl = getSiteUrl();
-  const title = seoData?.title || 'KitchenHero - Headless WooCommerce';
+  const title = seoData?.title || 'Mychicora  - Headless WooCommerce';
   const description = seoData?.description || 'Explore premium products from our WooCommerce catalog.';
   const canonical = seoData?.canonical || `${siteUrl}/`;
+  
+  // Use OG-specific values if available, otherwise fall back to meta values
+  const ogTitle = seoData?.og_title || title;
+  const ogDescription = seoData?.og_description || description;
+  const twitterTitle = seoData?.twitter_title || ogTitle;
+  const twitterDescription = seoData?.twitter_description || ogDescription;
   const openGraphImage = seoData?.og_image || `${siteUrl}/favicon.ico`;
 
   return {
@@ -22,18 +28,22 @@ const buildMetadataFromSeo = (seoData: HSEOHeadData | null): Metadata => {
     alternates: {
       canonical,
     },
+    robots: seoData?.robots ? {
+      index: !seoData.robots.toLowerCase().includes('noindex'),
+      follow: !seoData.robots.toLowerCase().includes('nofollow'),
+    } : undefined,
     openGraph: {
-      title,
-      description,
+      title: ogTitle,
+      description: ogDescription,
       url: seoData?.og_url || canonical,
       images: openGraphImage ? [{ url: openGraphImage }] : undefined,
-      siteName: seoData?.og_site_name || 'KitchenHero',
+      siteName: seoData?.og_site_name || 'Mychicora',
       type: normalizeOpenGraphType(seoData?.og_type) ?? 'website',
     },
     twitter: {
       card: normalizeTwitterCard(seoData?.twitter_card) ?? 'summary_large_image',
-      title,
-      description,
+      title: twitterTitle,
+      description: twitterDescription,
       images: seoData?.twitter_image || openGraphImage,
     },
   };
