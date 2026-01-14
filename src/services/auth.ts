@@ -309,6 +309,6 @@ export async function checkPhoneExists(phone: string): Promise<{ exists: boolean
   }
 
   const data = await resp.json();
-  return { exists: data.exists || false, phone: data.phone || normalized };
+  return { exists: data.exists || false, phone: data.phone || phoneToCheck };
 }
 
