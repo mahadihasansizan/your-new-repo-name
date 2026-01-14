@@ -1426,7 +1426,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                     </div>
                     {/* Mobile: 2-column layout - colors on left, selected variation image on right */}
                     <div className="md:hidden">
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-3" style={{ gridTemplateColumns: '1fr 1fr' }}>
                         {/* Column 1: Color options grid */}
                         <div className="flex flex-wrap gap-2">
                           {variations.map(v => {
@@ -1465,34 +1465,36 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                               });
                             }
                               
-                            return (
-                              <button
-                                key={v.id}
-                                type="button"
-                                onClick={() => setSelectedVariationId(selected ? null : v.id)}
-                                className={`flex flex-col items-center gap-1.5 p-2 rounded transition-all ${
-                                  selected 
-                                    ? 'bg-primary/5' 
-                                    : 'bg-transparent hover:bg-gray-50'
-                                }`}
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => setSelectedVariationId(selected ? null : v.id)}
+                              className={`flex flex-col items-center gap-1.5 p-1.5 rounded transition-all ${
+                                selected 
+                                  ? 'bg-primary/5' 
+                                  : 'bg-transparent hover:bg-gray-50'
+                              }`}
+                              style={{ 
+                                flex: '1 1 calc(50% - 4px)',
+                                minWidth: '0',
+                                maxWidth: '100%',
+                                border: selected ? '2px solid hsl(25, 24%, 61%)' : '1px solid #d1d5db'
+                              }}
+                            >
+                              <div
+                                className="w-7 h-7 rounded-full transition-all flex-shrink-0"
                                 style={{ 
-                                  minWidth: '60px',
-                                  border: selected ? '2px solid hsl(25, 24%, 61%)' : '1px solid #d1d5db'
+                                  backgroundColor: displayColor,
+                                  border: displayColor.toLowerCase() === '#ffffff' || displayColor.toLowerCase() === '#fff' || displayColor === '#cccccc' ? '1px solid #d1d5db' : 'none'
                                 }}
-                              >
-                                <div
-                                  className="w-8 h-8 rounded-full transition-all"
-                                  style={{ 
-                                    backgroundColor: displayColor,
-                                    border: displayColor.toLowerCase() === '#ffffff' || displayColor.toLowerCase() === '#fff' || displayColor === '#cccccc' ? '1px solid #d1d5db' : 'none'
-                                  }}
-                                  title={`${colorName} (${displayColor})`}
-                                />
-                                <span className={`text-xs font-medium text-center ${selected ? 'text-primary' : 'text-gray-700'}`}>
-                                  {colorName}
-                                </span>
-                              </button>
-                            );
+                                title={`${colorName} (${displayColor})`}
+                              />
+                              <span className={`text-[10px] font-medium text-center leading-tight ${selected ? 'text-primary' : 'text-gray-700'}`}>
+                                {colorName}
+                              </span>
+                            </button>
+                          );
                           })}
                         </div>
                         
@@ -1510,7 +1512,7 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                           const onSale = !!(selectedVar.sale_price && selectedVar.sale_price !== "" && selectedVar.sale_price !== selectedVar.regular_price);
                           
                           return (
-                            <div className="flex flex-col gap-2">
+                            <div className="flex flex-col gap-1.5">
                               <div className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
                                 <Image
                                   src={imageSrc}
@@ -1521,9 +1523,9 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                                 />
                               </div>
                               <div className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-semibold text-sm">{colorName}</span>
-                                  <span className="text-primary font-semibold text-sm">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-semibold text-xs truncate">{colorName}</span>
+                                  <span className="text-primary font-semibold text-xs whitespace-nowrap">
                                     {onSale ? (
                                       <>{formatBDT(Number(selectedVar.sale_price) || Number(selectedVar.price) || 0)}</>
                                     ) : (
@@ -1532,9 +1534,9 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                                   </span>
                                 </div>
                                 {selectedVar.stock_status === 'instock' ? (
-                                  <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-800">In stock</span>
+                                  <span className="inline-block px-1.5 py-0.5 rounded-full text-[10px] bg-green-100 text-green-800">In stock</span>
                                 ) : (
-                                  <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800">Out of stock</span>
+                                  <span className="inline-block px-1.5 py-0.5 rounded-full text-[10px] bg-orange-100 text-orange-800">Out of stock</span>
                                 )}
                               </div>
                             </div>
