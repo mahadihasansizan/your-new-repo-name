@@ -7,33 +7,24 @@ import { normalizeOpenGraphType, normalizeTwitterCard } from '@/lib/metadata-uti
 
 const faqs = [
   {
-    question: 'কিভাবে অর্ডার করবো?',
+    question: 'Are these bags original?',
     answer:
-      'আপনি আমাদের নেেক্সট স্টোর থেকে আপনার পছন্দের পণ্য বেছে নিয়ে কার্টে যোগ করে নিরাপদে অর্ডার করতে পারেন।',
+      'Yes! All bags are 100% authentic imported products with premium materials and finishing.',
   },
   {
-    question: 'ডেলিভারি চার্জ কত?',
+    question: 'Are these bags the same as shown in the picture?',
     answer:
-      'ঢাকার মধ্যে ডেলিভারি চার্জ ৬০ টাকা, ঢাকার বাইরে ১২০ টাকা এবং দূরবর্তী এলাকায় আলাদা চার্জ প্রযোজ্য হতে পারে।',
+      'Absolutely. We use original product photos. No filters, no color changes.',
   },
   {
-    question: 'কতদিনে পণ্য পৌঁছাবে?',
+    question: 'How long does delivery take?',
     answer:
-      'ঢাকার ভিতরের অর্ডার সাধারণত ১-২ কর্মদিবসের মধ্যে, ঢাকার বাইরে ২-৪ কর্মদিবসের মধ্যে ডেলিভারি করা হয়।',
+      'Inside Dhaka City: 2–3 days Max & Outside Dhaka: 3–5 days Max (If you need Express Delivery Message WhatsApp number **Extra Charge will be added)',
   },
   {
-    question: 'রিটার্ন বা রিফান্ড কিভাবে করবো?',
+    question: 'What is the delivery charge?',
     answer:
-      'পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে আমাদের কাস্টমার কেয়ারে প্রমাণসহ যোগাযোগ করলে শর্তপূরণে রিটার্ন বা রিফান্ড করা হয়।',
-  },
-  {
-    question: 'কাস্টমার কেয়ার নম্বর কী?',
-    answer: 'হটলাইন: 01981911841 (শনিবার-শুক্রবার ১০টা-৮টা)।',
-  },
-  {
-    question: 'অর্ডার কনফার্মেশন কিভাবে পাব?',
-    answer:
-      'অর্ডার করার পর আপনার মোবাইল ও ইমেইলে কনফার্মেশন ও ট্র্যাকিং ডিটেইলস পাঠানো হবে।',
+      'Inside Dhaka: 70 Taka & Outside Dhaka: 130 Taka',
   },
 ];
 
@@ -93,16 +84,19 @@ const FaqPage = async () => {
       <div className="container mx-auto px-4 py-10 max-w-4xl space-y-6">
         <div>
           <p className="text-sm uppercase tracking-[0.4em] text-muted-foreground">FAQ</p>
-          <h1 className="text-3xl font-bold mt-2">সাধারণ জিজ্ঞাসা</h1>
+          <h1 className="text-3xl font-bold mt-2">Frequently Asked Questions</h1>
           <p className="text-muted-foreground">
-            যদি এখানে আপনার প্রশ্নের উত্তর না থাকে, তবে Contact পেজে যোগাযোগ করুন।
+            For more information you can contact our WhatsApp number{' '}
+            <a href="https://wa.me/8801981911841" className="text-primary hover:underline font-medium">
+              +880 1981-911841
+            </a>
           </p>
         </div>
         <div className="grid gap-4">
-          {faqs.map((faq) => (
+          {faqs.map((faq, index) => (
             <div key={faq.question} className="rounded-2xl border border-border bg-background p-5 space-y-2">
-              <p className="text-lg font-semibold">{faq.question}</p>
-              <p className="text-sm text-muted-foreground">{faq.answer}</p>
+              <p className="text-lg font-semibold">Q-{index + 1} {faq.question}</p>
+              <p className="text-sm text-muted-foreground">A-{index + 1} {faq.answer}</p>
             </div>
           ))}
         </div>
