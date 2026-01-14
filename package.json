@@ -12,11 +12,7 @@
     "cap:android": "npx cap sync android && npx cap open android",
     "cap:ios": "npx cap sync ios && npx cap open ios",
     "cap:run:android": "npx cap run android",
-    "cap:run:ios": "npx cap run ios",
-    "dev": "vite",
-    "build": "vite build",
-    "build:dev": "vite build --mode development",
-    "preview": "vite preview"
+    "cap:run:ios": "npx cap run ios"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

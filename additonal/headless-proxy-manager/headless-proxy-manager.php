@@ -43,6 +43,7 @@
             add_action('rest_api_init', array($this, 'register_brand_rest'), 8);
             // Initialize Headless SEO (HSEO)
             add_action('rest_api_init', array($this, 'register_hseo_rest'), 9);
+            // Phone auth is handled by addon plugin if active
             add_action('admin_init', array($this, 'register_hseo_settings'));
             add_action('add_meta_boxes', array($this, 'add_hseo_meta_boxes'));
             add_action('save_post', array($this, 'save_hseo_meta'), 10, 2);

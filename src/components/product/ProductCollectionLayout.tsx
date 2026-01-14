@@ -1424,74 +1424,129 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                         </button>
                       )}
                     </div>
-                    {/* Mobile: flex-wrap grid, no scroll */}
+                    {/* Mobile: 2-column layout - colors on left, selected variation image on right */}
                     <div className="md:hidden">
-                      <div className="flex flex-wrap gap-2">
-                      {variations.map(v => {
-                        const selected = v.id === selectedVariationId;
-                        // Try multiple ways to get color value
-                        let colorValue = getVariationMeta(v, 'color_value');
-                        if (!colorValue && (v as any).color_value) {
-                          colorValue = (v as any).color_value;
-                        }
-                        // Normalize color value
-                        if (colorValue && typeof colorValue === 'string') {
-                          colorValue = colorValue.trim();
-                          // Add # if missing
-                          if (!colorValue.startsWith('#')) {
-                            colorValue = '#' + colorValue;
-                          }
-                          // Expand 3-digit hex to 6-digit
-                          if (/^#[0-9A-Fa-f]{3}$/i.test(colorValue)) {
-                            colorValue = '#' + colorValue[1] + colorValue[1] + colorValue[2] + colorValue[2] + colorValue[3] + colorValue[3];
-                          }
-                        }
-                        const colorName = getVariationMeta(v, 'color_name') || 
-                          (Array.isArray(v.attributes) && v.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
-                          "Color";
-                        // Validate hex color (6-digit or 3-digit)
-                        const isValidColor = colorValue && /^#[0-9A-Fa-f]{6}$/i.test(colorValue);
-                        const displayColor = isValidColor ? colorValue : '#cccccc';
+                      <div className="grid grid-cols-2 gap-3">
+                        {/* Column 1: Color options grid */}
+                        <div className="flex flex-wrap gap-2">
+                          {variations.map(v => {
+                            const selected = v.id === selectedVariationId;
+                            // Try multiple ways to get color value
+                            let colorValue = getVariationMeta(v, 'color_value');
+                            if (!colorValue && (v as any).color_value) {
+                              colorValue = (v as any).color_value;
+                            }
+                            // Normalize color value
+                            if (colorValue && typeof colorValue === 'string') {
+                              colorValue = colorValue.trim();
+                              // Add # if missing
+                              if (!colorValue.startsWith('#')) {
+                                colorValue = '#' + colorValue;
+                              }
+                              // Expand 3-digit hex to 6-digit
+                              if (/^#[0-9A-Fa-f]{3}$/i.test(colorValue)) {
+                                colorValue = '#' + colorValue[1] + colorValue[1] + colorValue[2] + colorValue[2] + colorValue[3] + colorValue[3];
+                              }
+                            }
+                            const colorName = getVariationMeta(v, 'color_name') || 
+                              (Array.isArray(v.attributes) && v.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
+                              "Color";
+                            // Validate hex color (6-digit or 3-digit)
+                            const isValidColor = colorValue && /^#[0-9A-Fa-f]{6}$/i.test(colorValue);
+                            const displayColor = isValidColor ? colorValue : '#cccccc';
+                            
+                            // Debug: log if color is missing
+                            if (!isValidColor && process.env.NODE_ENV === 'development') {
+                              console.log('Variation color missing or invalid:', {
+                                variationId: v.id,
+                                colorValue,
+                                colorName,
+                                metaData: v.meta_data
+                              });
+                            }
+                              
+                            return (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() => setSelectedVariationId(selected ? null : v.id)}
+                                className={`flex flex-col items-center gap-1.5 p-2 rounded transition-all ${
+                                  selected 
+                                    ? 'bg-primary/5' 
+                                    : 'bg-transparent hover:bg-gray-50'
+                                }`}
+                                style={{ 
+                                  minWidth: '60px',
+                                  border: selected ? '2px solid hsl(25, 24%, 61%)' : '1px solid #d1d5db'
+                                }}
+                              >
+                                <div
+                                  className="w-8 h-8 rounded-full transition-all"
+                                  style={{ 
+                                    backgroundColor: displayColor,
+                                    border: displayColor.toLowerCase() === '#ffffff' || displayColor.toLowerCase() === '#fff' || displayColor === '#cccccc' ? '1px solid #d1d5db' : 'none'
+                                  }}
+                                  title={`${colorName} (${displayColor})`}
+                                />
+                                <span className={`text-xs font-medium text-center ${selected ? 'text-primary' : 'text-gray-700'}`}>
+                                  {colorName}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                         
-                        // Debug: log if color is missing
-                        if (!isValidColor && process.env.NODE_ENV === 'development') {
-                          console.log('Variation color missing or invalid:', {
-                            variationId: v.id,
-                            colorValue,
-                            colorName,
-                            metaData: v.meta_data
-                          });
-                        }
+                        {/* Column 2: Selected variation image */}
+                        {selectedVariationId != null && (() => {
+                          const selectedVar = variations.find(v => v.id === selectedVariationId);
+                          if (!selectedVar) return null;
+                          
+                          // Get variation image
+                          const variationImage = (selectedVar as any)?.image;
+                          const imageSrc = variationImage?.src_full || variationImage?.src_large || variationImage?.src || images[0]?.src || '/placeholder.svg';
+                          const colorName = getVariationMeta(selectedVar, 'color_name') || 
+                            (Array.isArray(selectedVar.attributes) && selectedVar.attributes.map((a: any) => a.option).filter(Boolean).join(" / ")) || 
+                            "Selected Color";
+                          const onSale = !!(selectedVar.sale_price && selectedVar.sale_price !== "" && selectedVar.sale_price !== selectedVar.regular_price);
                           
                           return (
-                            <button
-                              key={v.id}
-                              type="button"
-                              onClick={() => setSelectedVariationId(selected ? null : v.id)}
-                              className={`flex flex-col items-center gap-1.5 p-2 rounded transition-all ${
-                                selected 
-                                  ? 'bg-primary/5' 
-                                  : 'bg-transparent hover:bg-gray-50'
-                              }`}
-                              style={{ 
-                                minWidth: '60px',
-                                border: selected ? '2px solid hsl(25, 24%, 61%)' : '1px solid #d1d5db'
-                              }}
-                            >
-                              <div
-                                className="w-8 h-8 rounded-full transition-all"
-                                style={{ 
-                                  backgroundColor: displayColor,
-                                  border: displayColor.toLowerCase() === '#ffffff' || displayColor.toLowerCase() === '#fff' || displayColor === '#cccccc' ? '1px solid #d1d5db' : 'none'
-                                }}
-                                title={`${colorName} (${displayColor})`}
-                              />
-                              <span className={`text-xs font-medium text-center ${selected ? 'text-primary' : 'text-gray-700'}`}>
-                                {colorName}
-                              </span>
-                            </button>
+                            <div className="flex flex-col gap-2">
+                              <div className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
+                                <Image
+                                  src={imageSrc}
+                                  alt={colorName}
+                                  fill
+                                  className="object-cover"
+                                  sizes="(max-width: 768px) 50vw, 200px"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-semibold text-sm">{colorName}</span>
+                                  <span className="text-primary font-semibold text-sm">
+                                    {onSale ? (
+                                      <>{formatBDT(Number(selectedVar.sale_price) || Number(selectedVar.price) || 0)}</>
+                                    ) : (
+                                      <>{formatBDT(Number(selectedVar.price) || Number(selectedVar.regular_price) || 0)}</>
+                                    )}
+                                  </span>
+                                </div>
+                                {selectedVar.stock_status === 'instock' ? (
+                                  <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-800">In stock</span>
+                                ) : (
+                                  <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800">Out of stock</span>
+                                )}
+                              </div>
+                            </div>
                           );
-                        })}
+                        })()}
+                        
+                        {/* Show placeholder if no variation selected */}
+                        {selectedVariationId == null && (
+                          <div className="flex items-center justify-center aspect-square rounded-lg border border-gray-200 bg-gray-50">
+                            <span className="text-xs text-muted-foreground text-center px-2">Select a color</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                     {/* Desktop: flex wrap */}
@@ -1562,12 +1617,13 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
                         );
                       })}
                     </div>
+                    {/* Desktop: Show selected variation details below colors */}
                     {selectedVariationId != null && (() => {
                       const selectedVar = variations.find(v => v.id === selectedVariationId);
                       if (!selectedVar) return null;
                       const onSale = !!(selectedVar.sale_price && selectedVar.sale_price !== "" && selectedVar.sale_price !== selectedVar.regular_price);
                       return (
-                        <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <div className="hidden md:block mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
                           <div className="flex items-center justify-between mb-2">
                             <span className="font-semibold text-sm">
                               {getVariationMeta(selectedVar, 'color_name') || 

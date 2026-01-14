@@ -2,19 +2,37 @@
 
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { AuthSession, login as loginRequest, refreshCustomer, signup as signupRequest } from '@/services/auth';
+import {
+  AuthSession,
+  login as loginRequest,
+  loginWithPhone,
+  verifyOtp,
+  refreshCustomer,
+  refreshCustomerByPhone,
+  signup as signupRequest,
+  signupWithPhone,
+} from '@/services/auth';
 
 type AuthContextValue = {
   session: AuthSession | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  loginWithPhone: (phone: string, password: string) => Promise<void>;
+  verifyOtp: (phone: string, otp: string) => Promise<void>;
   signup: (payload: {
     email: string;
     username: string;
     password: string;
     firstName?: string;
     lastName?: string;
+  }) => Promise<void>;
+  signupWithPhone: (payload: {
+    phone: string;
+    password: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
   }) => Promise<void>;
   logout: () => void;
 };
@@ -56,11 +74,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [session]);
 
-  // Refresh customer details in the background when we know the email
+  // Refresh customer details in the background when we know the email or phone
   useEffect(() => {
-    if (!session?.email) return;
+    if (!session) return;
 
-    refreshCustomer(session.email)
+    const refresh = session.phone
+      ? refreshCustomerByPhone(session.phone)
+      : session.email
+        ? refreshCustomer(session.email)
+        : null;
+
+    if (!refresh) return;
+
+    refresh
       .then((customer) => {
         if (!customer) return;
 
@@ -79,12 +105,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       .catch((err) => {
         console.warn('Failed to refresh customer session', err);
       });
-  }, [session?.email]);
+  }, [session?.email, session?.phone]);
 
   const login = useCallback(async (username: string, password: string) => {
     setIsLoading(true);
     try {
       const data = await loginRequest(username, password);
+      setSession(data);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleLoginWithPhone = useCallback(async (phone: string, password: string) => {
+    setIsLoading(true);
+    try {
+      const data = await loginWithPhone(phone, password);
+      setSession(data);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleVerifyOtp = useCallback(async (phone: string, otp: string) => {
+    setIsLoading(true);
+    try {
+      const data = await verifyOtp(phone, otp);
       setSession(data);
     } finally {
       setIsLoading(false);
@@ -107,6 +153,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  const handleSignupWithPhone = useCallback(async (payload: {
+    phone: string;
+    password: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+  }) => {
+    setIsLoading(true);
+    try {
+      const data = await signupWithPhone(payload);
+      setSession(data);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   const logout = useCallback(() => {
     setSession(null);
     router.replace('/');
@@ -118,10 +180,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       isAuthenticated: !!session,
       isLoading,
       login,
+      loginWithPhone: handleLoginWithPhone,
+      verifyOtp: handleVerifyOtp,
       signup,
+      signupWithPhone: handleSignupWithPhone,
       logout,
     }),
-    [session, isLoading, login, signup, logout],
+    [session, isLoading, login, handleLoginWithPhone, handleVerifyOtp, signup, handleSignupWithPhone, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

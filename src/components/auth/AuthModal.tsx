@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/AuthContext';
 import { deferStateUpdate } from '@/lib/utils';
+import { sendOtp } from '@/services/auth';
 
 interface AuthModalProps {
   open: boolean;
@@ -24,20 +25,25 @@ interface AuthModalProps {
 
 const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps) => {
   const router = useRouter();
-  const { login, signup, isAuthenticated, isLoading } = useAuth();
+  const { loginWithPhone, verifyOtp, signupWithPhone, isAuthenticated, isLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<'login' | 'signup'>(defaultTab);
 
   // Login form state
-  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginOtp, setLoginOtp] = useState('');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp' | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [loginStep, setLoginStep] = useState<1 | 2>(1);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Signup form state
   const [signupForm, setSignupForm] = useState({
     firstName: '',
     lastName: '',
+    phone: '',
     email: '',
-    username: '',
     password: '',
   });
   const [signupError, setSignupError] = useState<string | null>(null);
@@ -49,31 +55,99 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
       setActiveTab(defaultTab);
       setLoginError(null);
       setSignupError(null);
-      setLoginUsername('');
+      setLoginPhone('');
       setLoginPassword('');
+      setLoginOtp('');
+      setLoginMethod(null);
+      setLoginStep(1);
+      setOtpSent(false);
       setSignupForm({
         firstName: '',
         lastName: '',
+        phone: '',
         email: '',
-        username: '',
         password: '',
       });
     });
   }, [open, defaultTab]);
 
-  // Close modal and navigate to account when authenticated
+  // Close modal when authenticated (but don't redirect - stay on current page)
   useEffect(() => {
     if (isAuthenticated && open) {
       onOpenChange(false);
-      router.push('/account');
+      // Don't redirect - let user stay on current page (e.g., checkout page)
     }
-  }, [isAuthenticated, open, router, onOpenChange]);
+  }, [isAuthenticated, open, onOpenChange]);
+
+  const handleLoginMethodSelect = (method: 'password' | 'otp') => {
+    if (!loginPhone.trim()) {
+      setLoginError('Please enter your phone number first');
+      return;
+    }
+    setLoginError(null);
+    setLoginMethod(method);
+    setLoginStep(2);
+    
+    // If OTP method selected, send OTP immediately
+    if (method === 'otp') {
+      handleSendOtp();
+    }
+  };
+
+  const handleSendOtp = async () => {
+    if (!loginPhone.trim()) {
+      setLoginError('Please enter your phone number');
+      return;
+    }
+    setOtpSending(true);
+    setLoginError(null);
+    try {
+      await sendOtp(loginPhone.trim());
+      setOtpSent(true);
+    } catch (err: any) {
+      setLoginError(err?.message || 'Failed to send OTP');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleLoginBack = () => {
+    setLoginStep(1);
+    setLoginMethod(null);
+    setOtpSent(false);
+    setLoginOtp('');
+    setLoginPassword('');
+    setLoginError(null);
+  };
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    
+    if (loginStep === 1) {
+      // Step 1: Just validate phone number
+      if (!loginPhone.trim()) {
+        setLoginError('Please enter your phone number');
+        return;
+      }
+      return; // Don't submit on step 1
+    }
+    
+    // Step 2: Submit login
     try {
-      await login(loginUsername.trim(), loginPassword);
+      if (loginMethod === 'password') {
+        if (!loginPassword) {
+          setLoginError('Please enter your password');
+          return;
+        }
+        await loginWithPhone(loginPhone.trim(), loginPassword);
+      } else if (loginMethod === 'otp') {
+        if (!loginOtp) {
+          setLoginError('Please enter the OTP');
+          return;
+        }
+        await verifyOtp(loginPhone.trim(), loginOtp);
+      }
       // Navigation handled by useEffect above
     } catch (err: any) {
       setLoginError(err?.message || 'Login failed. Please try again.');
@@ -84,12 +158,12 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
     e.preventDefault();
     setSignupError(null);
     try {
-      await signup({
-        email: signupForm.email.trim(),
-        username: signupForm.username.trim(),
+      await signupWithPhone({
+        phone: signupForm.phone.trim(),
         password: signupForm.password,
         firstName: signupForm.firstName.trim(),
         lastName: signupForm.lastName.trim(),
+        email: signupForm.email.trim() || undefined,
       });
       // Navigation handled by useEffect above
     } catch (err: any) {
@@ -116,87 +190,186 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
 
           <TabsContent value="login" className="mt-6">
             <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="login-username">Username or Email</Label>
-                <Input
-                  id="login-username"
-                  placeholder="you@example.com"
-                  value={loginUsername}
-                  onChange={(e) => setLoginUsername(e.target.value)}
-                  required
-                  autoComplete="username"
-                />
-              </div>
+              {/* Step 1: Phone Number + Method Selection */}
+              {loginStep === 1 && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="login-phone">Phone Number</Label>
+                    <Input
+                      id="login-phone"
+                      type="tel"
+                      placeholder="017XXXXXXXX or +88017XXXXXXX"
+                      value={loginPhone}
+                      onChange={(e) => {
+                        setLoginPhone(e.target.value);
+                        setLoginError(null);
+                      }}
+                      required
+                      autoComplete="tel"
+                    />
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="login-password">Password</Label>
-                <Input
-                  id="login-password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                />
-              </div>
+                  <div className="flex gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleLoginMethodSelect('otp')}
+                      disabled={!loginPhone.trim()}
+                      className="flex-1"
+                    >
+                      Login with OTP
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleLoginMethodSelect('password')}
+                      disabled={!loginPhone.trim()}
+                      className="flex-1"
+                    >
+                      Login with Password
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {/* Step 2: OTP or Password Input */}
+              {loginStep === 2 && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="login-phone-display">Phone Number</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="login-phone-display"
+                        type="tel"
+                        value={loginPhone}
+                        disabled
+                        className="flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={handleLoginBack}
+                        className="text-sm"
+                      >
+                        Change
+                      </Button>
+                    </div>
+                  </div>
+
+                  {loginMethod === 'password' ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="login-password">Password</Label>
+                      <Input
+                        id="login-password"
+                        type="password"
+                        placeholder="••••••••"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        required
+                        autoComplete="current-password"
+                        autoFocus
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {otpSending ? (
+                        <div className="text-center py-4">
+                          <p className="text-sm text-muted-foreground">Sending OTP...</p>
+                        </div>
+                      ) : otpSent ? (
+                        <>
+                          <Label htmlFor="login-otp">Enter OTP</Label>
+                          <Input
+                            id="login-otp"
+                            type="text"
+                            placeholder="123456"
+                            value={loginOtp}
+                            onChange={(e) => setLoginOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            required
+                            maxLength={6}
+                            autoFocus
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleSendOtp}
+                            disabled={otpSending}
+                            className="w-full text-sm"
+                          >
+                            {otpSending ? 'Sending...' : 'Resend OTP'}
+                          </Button>
+                        </>
+                      ) : (
+                        <div className="text-center py-4">
+                          <p className="text-sm text-muted-foreground">Sending OTP to your phone...</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={isLoading || (loginMethod === 'otp' && (!otpSent || !loginOtp)) || (loginMethod === 'password' && !loginPassword)}
+                  >
+                    {isLoading ? 'Signing in...' : 'Login'}
+                  </Button>
+                </>
+              )}
 
               {loginError && <p className="text-sm text-red-600">{loginError}</p>}
-
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Signing in...' : 'Login'}
-              </Button>
             </form>
           </TabsContent>
 
           <TabsContent value="signup" className="mt-6">
             <form onSubmit={handleSignup} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="signup-firstName">First name</Label>
-                  <Input
-                    id="signup-firstName"
-                    value={signupForm.firstName}
-                    onChange={updateSignupForm('firstName')}
-                    placeholder="John"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="signup-lastName">Last name</Label>
-                  <Input
-                    id="signup-lastName"
-                    value={signupForm.lastName}
-                    onChange={updateSignupForm('lastName')}
-                    placeholder="Doe"
-                    required
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="signup-name">Full Name</Label>
+                <Input
+                  id="signup-name"
+                  value={`${signupForm.firstName} ${signupForm.lastName}`.trim()}
+                  onChange={(e) => {
+                    const nameParts = e.target.value.trim().split(' ');
+                    setSignupForm({
+                      ...signupForm,
+                      firstName: nameParts[0] || '',
+                      lastName: nameParts.slice(1).join(' ') || '',
+                    });
+                  }}
+                  placeholder="John Doe"
+                  required
+                  autoComplete="name"
+                />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="signup-email">Email</Label>
+                <Label htmlFor="signup-phone">Phone Number</Label>
+                <Input
+                  id="signup-phone"
+                  type="tel"
+                  value={signupForm.phone}
+                  onChange={updateSignupForm('phone')}
+                  placeholder="017XXXXXXXX or +88017XXXXXXX"
+                  required
+                  autoComplete="tel"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="signup-email">
+                  Email <span className="text-muted-foreground text-xs">(Optional)</span>
+                </Label>
                 <Input
                   id="signup-email"
                   type="email"
                   value={signupForm.email}
                   onChange={updateSignupForm('email')}
                   placeholder="you@example.com"
-                  required
                   autoComplete="email"
                 />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="signup-username">Username</Label>
-                <Input
-                  id="signup-username"
-                  value={signupForm.username}
-                  onChange={updateSignupForm('username')}
-                  placeholder="kitchenhero"
-                  required
-                  autoComplete="username"
-                />
+                <p className="text-xs text-muted-foreground">
+                  If not provided, an email will be auto-generated
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -214,7 +387,11 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
 
               {signupError && <p className="text-sm text-red-600">{signupError}</p>}
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isLoading || !signupForm.phone.trim() || !signupForm.password || !signupForm.firstName.trim()}
+              >
                 {isLoading ? 'Creating account...' : 'Create Account'}
               </Button>
             </form>

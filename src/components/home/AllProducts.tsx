@@ -117,10 +117,10 @@ const AllProducts = ({ initialProducts }: AllProductsProps) => {
           {/* Section Header */}
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              আমাদের  <span className="text-gradient">পণ্যসমূহ 123</span>
+           Our  <span className="text-gradient">Products </span>
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              আমরা নিয়ে এসেছি আপনার রান্নাঘরের জন্য দারুণ সব সমাধান। আমাদের প্রোডাক্টগুলো আপনার রান্নাঘরের সৌন্দর্য বাড়াবে, পাশাপাশি কাজগুলোও স্মার্টলি সহজ করে দেবে।
+            We have brought you the best solutions for Bag. Our products will enhance the beauty of your kitchen, and the work will be made smart and easy.
             </p>
           </div>
 

@@ -10,17 +10,16 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import AuthModal from '@/components/auth/AuthModal';
 import { useAuth } from '@/context/AuthContext';
+import { checkPhoneExists } from '@/services/auth';
 import { useCartStore } from '@/store/cartStore';
 import {
   calculateShippingRates,
   createOrder,
-  getShippingCountries,
   getCountryStates,
   getDefaultCountryStates,
   getPaymentGateways,
   getStoreContext,
   validateOrderData,
-  type WooCountry,
   type WooShippingRate,
   type WooState,
   type WooStoreContext
@@ -29,7 +28,6 @@ import { setCurrencyCode as setGlobalCurrencyCode, setCurrencySymbol as setGloba
 import OrderSummary from '@/components/checkout/OrderSummary';
 import {
   ArrowLeft,
-  Key,
   RefreshCw,
   User
 } from 'lucide-react';
@@ -161,7 +159,6 @@ const CheckoutPage = () => {
   const [storeContext, setStoreContext] = useState<WooStoreContext | null>(null);
   const [currencyCode, setCurrencyCode] = useState('');
   const [currencySymbol, setCurrencySymbol] = useState('');
-  const [countries, setCountries] = useState<WooCountry[]>([]);
   const [states, setStates] = useState<WooState[]>([]);
   const [loadingStates, setLoadingStates] = useState(true);
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
@@ -174,9 +171,9 @@ const CheckoutPage = () => {
     phone: '',
     email: '',
     address: '',
-    country: '',
     postcode: '',
     state: '',
+    thana: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -187,6 +184,7 @@ const CheckoutPage = () => {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const authModalTab: 'login' | 'signup' = 'login';
+  const [checkingPhone, setCheckingPhone] = useState(false);
 
   useEffect(() => {
     const loadStoreContext = async () => {
@@ -199,12 +197,7 @@ const CheckoutPage = () => {
         setCurrencySymbol(symbol.endsWith(' ') ? symbol : `${symbol} `);
         setGlobalCurrencyCode(ctx?.currency || '');
         setGlobalCurrencySymbol(symbol.endsWith(' ') ? symbol : `${symbol} `);
-        const shippingCountries = await getShippingCountries();
-        setCountries(shippingCountries);
-        setFormData((prev) => ({
-          ...prev,
-          country: ctx?.default_country || shippingCountries[0]?.code || '',
-        }));
+        // Load states for default country (country field is hidden, defaults to BD)
         const defaultStates = await getDefaultCountryStates();
         setStates(defaultStates);
       } finally {
@@ -233,11 +226,11 @@ const CheckoutPage = () => {
 
   useEffect(() => {
     const loadStates = async () => {
-      if (!formData.country) return;
+      // Use default country (BD) for loading states
+      const defaultCountry = storeContext?.default_country || 'BD';
       setLoadingStates(true);
       try {
-        const countryCode = formData.country;
-        const result = await getCountryStates(countryCode);
+        const result = await getCountryStates(defaultCountry);
         setStates(result);
       } catch (err) {
         console.error('Failed to load states for country', err);
@@ -246,17 +239,17 @@ const CheckoutPage = () => {
       }
     };
     loadStates();
-  }, [formData.country]);
+  }, [storeContext]);
 
   const refreshShippingRates = useCallback(async () => {
     if (!items.length) return;
     setShippingLoading(true);
-    const country = formData.country || storeContext?.default_country || 'BD';
+    const country = storeContext?.default_country || 'BD';
     const payload = {
       shipping: {
         country,
         state: formData.state,
-        city: '',
+        city: formData.thana || '',
         postcode: formData.postcode,
         address_1: formData.address,
         address_2: '',
@@ -287,7 +280,7 @@ const CheckoutPage = () => {
     } finally {
       setShippingLoading(false);
     }
-  }, [items, formData.country, formData.state, formData.postcode, formData.address, storeContext, couponApplied, couponCode]);
+  }, [items, formData.state, formData.postcode, formData.address, formData.thana, storeContext, couponApplied, couponCode]);
 
   useEffect(() => {
     refreshShippingRates();
@@ -299,6 +292,86 @@ const CheckoutPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Clear phone exists warning when user logs in
+  useEffect(() => {
+    if (isAuthenticated) {
+      setPhoneExists(false);
+      setErrors((prev) => {
+        const next = { ...prev };
+        if (next.phone && next.phone.includes('already has an account')) {
+          delete next.phone;
+        }
+        return next;
+      });
+    }
+  }, [isAuthenticated]);
+
+  const [phoneExists, setPhoneExists] = useState(false);
+
+  const checkPhoneNumber = useCallback(async (phone: string) => {
+    if (!phone.trim() || phone.trim().length !== 11) {
+      setPhoneExists(false);
+      return;
+    }
+
+    // Only check if phone is valid format (11 digits starting with 01)
+    if (!/^01\d{9}$/.test(phone.trim())) {
+      setPhoneExists(false);
+      return;
+    }
+
+    setCheckingPhone(true);
+    try {
+      const result = await checkPhoneExists(phone.trim());
+      if (result.exists && !isAuthenticated) {
+        setPhoneExists(true);
+        setErrors((prev) => {
+          const next = { ...prev };
+          // Don't set error, just mark that phone exists
+          return next;
+        });
+      } else {
+        setPhoneExists(false);
+        setErrors((prev) => {
+          const next = { ...prev };
+          // Only remove the "already has account" error, keep other validation errors
+          if (next.phone && next.phone.includes('already has an account')) {
+            delete next.phone;
+          }
+          return next;
+        });
+      }
+    } catch (err: any) {
+      // Silently fail - don't show error if check fails
+      console.warn('Failed to check phone:', err);
+      setPhoneExists(false);
+    } finally {
+      setCheckingPhone(false);
+    }
+  }, [isAuthenticated]);
+
+  // Debounced phone check
+  useEffect(() => {
+    if (!formData.phone.trim() || formData.phone.trim().length !== 11) {
+      return;
+    }
+
+    if (!/^01\d{9}$/.test(formData.phone.trim())) {
+      return;
+    }
+
+    // Skip check if user is authenticated
+    if (isAuthenticated) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      checkPhoneNumber(formData.phone);
+    }, 800);
+
+    return () => clearTimeout(timeoutId);
+  }, [formData.phone, checkPhoneNumber, isAuthenticated]);
+
   const updateField = (field: keyof typeof formData, value: string) => {
     setFormData((prev) => {
       if (prev[field] === value) return prev;
@@ -307,11 +380,16 @@ const CheckoutPage = () => {
     setErrors((prev) => {
       const next = { ...prev };
       if (!value.trim()) {
-        if (['name', 'phone', 'address', 'country', 'state'].includes(field)) {
+        if (['name', 'phone', 'address', 'state', 'thana'].includes(field)) {
           next[field] = `${field.charAt(0).toUpperCase() + field.slice(1)} is required`;
         }
       } else {
-        delete next[field];
+        // Clear phone error if user is authenticated or if it's not the "account exists" error
+        if (field === 'phone' && isAuthenticated) {
+          delete next.phone;
+        } else if (field === 'phone' && next.phone && !next.phone.includes('already has an account')) {
+          delete next.phone;
+        }
       }
       if (field === 'phone' && value && !/^\d{11}$/.test(value)) {
         next.phone = 'Phone must be exactly 11 digits';
@@ -336,6 +414,13 @@ const CheckoutPage = () => {
 
   const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
+
+    // Prevent order if phone exists and user is not logged in
+    if (phoneExists && !isAuthenticated) {
+      toast.error('This phone number already has an account. Please log in first or use a different phone number.');
+      setAuthModalOpen(true);
+      return;
+    }
 
     if (createAccountChecked && !isAuthenticated) {
       const email = formData.email.trim();
@@ -362,8 +447,8 @@ const CheckoutPage = () => {
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) newErrors.email = 'Please enter a valid email address';
     }
     if (!formData.address.trim()) newErrors.address = 'Address is required';
-    if (!formData.country) newErrors.country = 'Country is required';
     if (!formData.state) newErrors.state = 'State is required';
+    if (!formData.thana.trim()) newErrors.thana = 'Thana is required';
     setErrors(newErrors);
 
     setTouched({
@@ -371,9 +456,9 @@ const CheckoutPage = () => {
       phone: true,
       email: true,
       address: true,
-      country: true,
       postcode: true,
       state: true,
+      thana: true,
     });
 
     if (Object.keys(newErrors).length > 0) {
@@ -408,7 +493,7 @@ const CheckoutPage = () => {
     const selectedState = states.find((s) => s.code === formData.state) || states.find((s) => s.name === formData.state);
     const stateCode = selectedState ? selectedState.code : formData.state;
     const stateName = selectedState ? selectedState.name : formData.state;
-    const countryCode = formData.country || storeContext?.default_country || 'BD';
+    const countryCode = storeContext?.default_country || 'BD';
 
     const shippingLine = selectedShipping
       ? {
@@ -455,7 +540,7 @@ const CheckoutPage = () => {
         phone: formData.phone,
         address_1: formData.address,
         address_2: '',
-        city: '',
+        city: formData.thana || '',
         state: stateCode,
         country: countryCode,
         postcode: formData.postcode,
@@ -465,7 +550,7 @@ const CheckoutPage = () => {
         last_name: lastName,
         address_1: formData.address,
         address_2: '',
-        city: '',
+        city: formData.thana || '',
         state: stateCode,
         country: countryCode,
         postcode: formData.postcode,
@@ -550,51 +635,70 @@ const CheckoutPage = () => {
 
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="space-y-6">
-          {!isAuthenticated && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Key className="h-5 w-5 text-primary" />
-                  Login or create an account
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={() => setAuthModalOpen(true)} variant="outline">Login</Button>
-              </CardContent>
-            </Card>
-          )}
-
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5 text-primary" />
-                Billing information
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <User className="h-5 w-5 text-primary" />
+                  Billing information
+                </CardTitle>
+                {!isAuthenticated && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">Already have account?</span>
+                    <Button 
+                      onClick={() => setAuthModalOpen(true)} 
+                      variant="link" 
+                      className="text-primary p-0 h-auto font-normal"
+                    >
+                      Login
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <FloatingField id="name" label="Name" value={formData.name} onChange={(value) => updateField('name', value)} required error={touched.name ? errors.name : undefined} onBlur={() => setTouched((prev) => ({ ...prev, name: true }))} />
-              <FloatingField id="phone" label="Phone" value={formData.phone} onChange={(value) => updateField('phone', value)} required error={touched.phone ? errors.phone : undefined} onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))} />
+              <FloatingField 
+                id="phone" 
+                label="Phone" 
+                value={formData.phone} 
+                onChange={(value) => {
+                  updateField('phone', value);
+                  // Clear phone exists warning when user changes phone
+                  if (phoneExists) {
+                    setPhoneExists(false);
+                  }
+                }} 
+                required 
+                error={touched.phone ? errors.phone : undefined} 
+                onBlur={() => {
+                  setTouched((prev) => ({ ...prev, phone: true }));
+                  if (formData.phone.trim().length === 11 && /^01\d{9}$/.test(formData.phone.trim())) {
+                    checkPhoneNumber(formData.phone);
+                  }
+                }} 
+              />
+              {checkingPhone && (
+                <p className="text-xs text-muted-foreground">Checking phone number...</p>
+              )}
+              {phoneExists && !isAuthenticated && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-md">
+                  <p className="text-sm text-amber-800 mb-2">
+                    This phone already has an account. Please log in to complete your order.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="text-amber-800 border-amber-300 hover:bg-amber-100"
+                  >
+                    Login Now
+                  </Button>
+                </div>
+              )}
               <FloatingField id="email" label="Email" value={formData.email} onChange={(value) => updateField('email', value)} onBlur={() => setTouched((prev) => ({ ...prev, email: true }))} error={touched.email ? errors.email : undefined} />
 
-              <div>
-                <Label>Country *</Label>
-                <select
-                  value={formData.country}
-                  onChange={(event) => updateField('country', event.target.value)}
-                  disabled={countries.length === 1}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/70"
-                >
-                  <option value="" disabled>
-                    {countries.length ? (countries.length === 1 ? 'Country' : 'Select country') : 'Loading countries...'}
-                  </option>
-                  {countries.map((country) => (
-                    <option key={country.code} value={country.code}>
-                      {country.name}
-                    </option>
-                  ))}
-                </select>
-                {touched.country && errors.country && <p className="text-xs text-red-500 mt-1">{errors.country}</p>}
-              </div>
               <div>
                 <Label>State / Division *</Label>
                 <SearchableSelect
@@ -606,6 +710,7 @@ const CheckoutPage = () => {
                   error={touched.state ? errors.state : undefined}
                 />
               </div>
+              <FloatingField id="thana" label="Thana" value={formData.thana} onChange={(value) => updateField('thana', value)} required error={touched.thana ? errors.thana : undefined} onBlur={() => setTouched((prev) => ({ ...prev, thana: true }))} />
               <FloatingField id="address" label="Address" value={formData.address} onChange={(value) => updateField('address', value)} required error={touched.address ? errors.address : undefined} onBlur={() => setTouched((prev) => ({ ...prev, address: true }))} />
               <FloatingField id="postcode" label="Postal / ZIP" value={formData.postcode} onChange={(value) => updateField('postcode', value)} />
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useMemo, useState, useEffect } from 'react';
+import { FormEvent, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,18 +12,16 @@ import { useAuth } from '@/context/AuthContext';
 const initialFormState = {
   firstName: '',
   lastName: '',
+  phone: '',
   email: '',
-  username: '',
   password: '',
 };
 
 const SignupClient = () => {
   const router = useRouter();
-  const { signup, isAuthenticated, isLoading } = useAuth();
+  const { signupWithPhone, isAuthenticated, isLoading } = useAuth();
   const [form, setForm] = useState(initialFormState);
   const [error, setError] = useState<string | null>(null);
-
-  const allFieldsFilled = useMemo(() => Object.values(form).every((value) => value.trim().length > 0), [form]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -39,12 +37,12 @@ const SignupClient = () => {
     event.preventDefault();
     setError(null);
     try {
-      await signup({
-        email: form.email.trim(),
-        username: form.username.trim(),
+      await signupWithPhone({
+        phone: form.phone.trim(),
         password: form.password,
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
+        email: form.email.trim() || undefined,
       });
       router.push('/account');
     } catch (err: unknown) {
@@ -60,31 +58,56 @@ const SignupClient = () => {
           <CardTitle className="text-2xl font-bold text-left">Create your account</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="firstName">First name</Label>
-              <Input id="firstName" value={form.firstName} onChange={update('firstName')} placeholder="John" required />
+              <Label htmlFor="name">Full Name</Label>
+              <Input
+                id="name"
+                value={`${form.firstName} ${form.lastName}`.trim()}
+                onChange={(e) => {
+                  const nameParts = e.target.value.trim().split(' ');
+                  setForm({
+                    ...form,
+                    firstName: nameParts[0] || '',
+                    lastName: nameParts.slice(1).join(' ') || '',
+                  });
+                }}
+                placeholder="John Doe"
+                required
+                autoComplete="name"
+              />
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="lastName">Last name</Label>
-              <Input id="lastName" value={form.lastName} onChange={update('lastName')} placeholder="Doe" required />
+              <Label htmlFor="phone">Phone Number</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={form.phone}
+                onChange={update('phone')}
+                placeholder="017XXXXXXXX or +88017XXXXXXX"
+                required
+                autoComplete="tel"
+              />
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="email">Email</Label>
+
+            <div className="space-y-2">
+              <Label htmlFor="email">
+                Email <span className="text-muted-foreground text-xs">(Optional)</span>
+              </Label>
               <Input
                 id="email"
                 type="email"
                 value={form.email}
                 onChange={update('email')}
                 placeholder="you@example.com"
-                required
                 autoComplete="email"
               />
+              <p className="text-xs text-muted-foreground">
+                If not provided, an email will be auto-generated
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input id="username" value={form.username} onChange={update('username')} placeholder="kitchenhero" required autoComplete="username" />
-            </div>
+
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
@@ -92,19 +115,21 @@ const SignupClient = () => {
                 type="password"
                 value={form.password}
                 onChange={update('password')}
-                placeholder="????????"
+                placeholder="••••••••"
                 required
                 autoComplete="new-password"
               />
             </div>
-            {error && (
-              <p className="text-sm text-red-600 md:col-span-2">{error}</p>
-            )}
-            <div className="md:col-span-2">
-              <Button type="submit" className="w-full" disabled={isLoading || !allFieldsFilled}>
-                {isLoading ? 'Creating account...' : 'Sign up'}
-              </Button>
-            </div>
+
+            {error && <p className="text-sm text-red-600">{error}</p>}
+
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading || !form.phone.trim() || !form.password || !form.firstName.trim()}
+            >
+              {isLoading ? 'Creating account...' : 'Create Account'}
+            </Button>
           </form>
           <p className="mt-6 text-sm text-center text-muted-foreground">
             Already have an account?{' '}
