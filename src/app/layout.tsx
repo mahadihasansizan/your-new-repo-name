@@ -39,6 +39,9 @@ const quattrocentoSans = Quattrocento_Sans({
 export const metadata: Metadata = {
   title: "Mychicora ",
   description: "Explore premium products from our Store.",
+  icons: {
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({
