@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/AuthContext';
 import { deferStateUpdate } from '@/lib/utils';
 import { sendOtp } from '@/services/auth';
+import { ArrowLeft } from 'lucide-react';
 
 interface AuthModalProps {
   open: boolean;
@@ -37,6 +38,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
   const [otpSending, setOtpSending] = useState(false);
   const [loginStep, setLoginStep] = useState<1 | 2>(1);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [otpRetryCount, setOtpRetryCount] = useState(0);
 
   // Signup form state
   const [signupForm, setSignupForm] = useState({
@@ -61,6 +63,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
       setLoginMethod(null);
       setLoginStep(1);
       setOtpSent(false);
+      setOtpRetryCount(0);
       setSignupForm({
         firstName: '',
         lastName: '',
@@ -87,7 +90,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
     setLoginError(null);
     setLoginMethod(method);
     setLoginStep(2);
-    
+
     // If OTP method selected, send OTP immediately
     if (method === 'otp') {
       handleSendOtp();
@@ -95,15 +98,24 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
   };
 
   const handleSendOtp = async () => {
-    if (!loginPhone.trim()) {
-      setLoginError('Please enter your phone number');
+    const digitsOnly = loginPhone.replace(/\D/g, '');
+
+    if (digitsOnly.length !== 11) {
+      setLoginError('Phone number must be exactly 11 digits');
       return;
     }
+
+    if (otpRetryCount >= 5) {
+      setLoginError('Maximum OTP requests reached. Please try again later.');
+      return;
+    }
+
     setOtpSending(true);
     setLoginError(null);
     try {
-      await sendOtp(loginPhone.trim());
+      await sendOtp(digitsOnly);
       setOtpSent(true);
+      setOtpRetryCount(prev => prev + 1);
     } catch (err: any) {
       setLoginError(err?.message || 'Failed to send OTP');
     } finally {
@@ -123,7 +135,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setLoginError(null);
-    
+
     if (loginStep === 1) {
       // Step 1: Just validate phone number
       if (!loginPhone.trim()) {
@@ -132,7 +144,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
       }
       return; // Don't submit on step 1
     }
-    
+
     // Step 2: Submit login
     try {
       if (loginMethod === 'password') {
@@ -177,16 +189,20 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[80%] max-w-[80%] sm:max-w-[600px] rounded-lg">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-left">Welcome</DialogTitle>
-          <DialogDescription className="text-left">Login to your account or create a new one</DialogDescription>
-        </DialogHeader>
+        {loginStep === 1 && (
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-left">Welcome</DialogTitle>
+            <DialogDescription className="text-left">Login to your account or create a new one</DialogDescription>
+          </DialogHeader>
+        )}
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'signup')} className="mt-4">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login">Login</TabsTrigger>
-            <TabsTrigger value="signup">Register</TabsTrigger>
-          </TabsList>
+          {loginStep === 1 && (
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login">Login</TabsTrigger>
+              <TabsTrigger value="signup">Register</TabsTrigger>
+            </TabsList>
+          )}
 
           <TabsContent value="login" className="mt-6">
             <form onSubmit={handleLogin} className="space-y-4">
@@ -198,7 +214,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
                     <Input
                       id="login-phone"
                       type="tel"
-                      placeholder="017XXXXXXXX or +88017XXXXXXX"
+                      placeholder="017XXXXXXXX"
                       value={loginPhone}
                       onChange={(e) => {
                         setLoginPhone(e.target.value);
@@ -209,22 +225,20 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
                     />
                   </div>
 
-                  <div className="flex gap-2 pt-2">
+                  <div className="flex flex-col gap-2 pt-2">
                     <Button
                       type="button"
-                      variant="outline"
                       onClick={() => handleLoginMethodSelect('otp')}
                       disabled={!loginPhone.trim()}
-                      className="flex-1"
+                      className="w-full bg-[#111] text-white hover:bg-[#222]"
                     >
                       Login with OTP
                     </Button>
                     <Button
                       type="button"
-                      variant="outline"
                       onClick={() => handleLoginMethodSelect('password')}
                       disabled={!loginPhone.trim()}
-                      className="flex-1"
+                      className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                     >
                       Login with Password
                     </Button>
@@ -235,24 +249,21 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
               {/* Step 2: OTP or Password Input */}
               {loginStep === 2 && (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="login-phone-display">Phone Number</Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="login-phone-display"
-                        type="tel"
-                        value={loginPhone}
-                        disabled
-                        className="flex-1"
-                      />
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3">
                       <Button
                         type="button"
                         variant="ghost"
+                        size="icon"
                         onClick={handleLoginBack}
-                        className="text-sm"
+                        className="h-8 w-8 rounded-full hover:bg-muted"
                       >
-                        Change
+                        <ArrowLeft className="h-4 w-4" />
                       </Button>
+                      <div className="flex-1">
+                        <Label htmlFor="login-phone-display" className="text-xs text-muted-foreground">Phone Number</Label>
+                        <div className="font-medium text-sm">{loginPhone}</div>
+                      </div>
                     </div>
                   </div>
 
@@ -278,7 +289,18 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
                         </div>
                       ) : otpSent ? (
                         <>
-                          <Label htmlFor="login-otp">Enter OTP</Label>
+                          <div className="flex items-center gap-2 mb-2">
+                            <Label htmlFor="login-otp" className="mb-0">Enter OTP</Label>
+                            <span className="text-muted-foreground">|</span>
+                            <button
+                              type="button"
+                              onClick={handleSendOtp}
+                              disabled={otpSending}
+                              className="text-sm font-medium text-primary hover:underline bg-transparent border-none p-0 h-auto cursor-pointer"
+                            >
+                              {otpSending ? 'Sending...' : 'Resend OTP'}
+                            </button>
+                          </div>
                           <Input
                             id="login-otp"
                             type="text"
@@ -289,15 +311,6 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
                             maxLength={6}
                             autoFocus
                           />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleSendOtp}
-                            disabled={otpSending}
-                            className="w-full text-sm"
-                          >
-                            {otpSending ? 'Sending...' : 'Resend OTP'}
-                          </Button>
                         </>
                       ) : (
                         <div className="text-center py-4">
@@ -349,7 +362,7 @@ const AuthModal = ({ open, onOpenChange, defaultTab = 'login' }: AuthModalProps)
                   type="tel"
                   value={signupForm.phone}
                   onChange={updateSignupForm('phone')}
-                  placeholder="017XXXXXXXX or +88017XXXXXXX"
+                  placeholder="017XXXXXXXX"
                   required
                   autoComplete="tel"
                 />

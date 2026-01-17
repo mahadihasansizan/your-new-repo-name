@@ -40,7 +40,11 @@ export const metadata: Metadata = {
   title: "Mychicora ",
   description: "Explore premium products from our Store.",
   icons: {
-    icon: "/favicon.png",
+    icon: [
+      { url: "/favicon.png", type: "image/png" },
+    ],
+    shortcut: "/favicon.png",
+    apple: "/favicon.png",
   },
 };
 
