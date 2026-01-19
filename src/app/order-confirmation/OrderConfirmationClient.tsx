@@ -11,6 +11,7 @@ import html2pdf from 'html2pdf.js';
 import { getSiteName, getContactEmail, getTenantConfig } from '@/lib/tenant-config';
 import { WP_BASE_URL } from '@/lib/config';
 import { useCartStore } from '@/store/cartStore';
+import { trackPurchase } from '@/app/actions/facebook-tracking';
 
 const ORDER_CACHE_KEY = 'kitchenhero-latest-order';
 
@@ -183,6 +184,31 @@ const OrderConfirmationClient = () => {
         quantity: item.quantity,
         item_category: 'product',
       })),
+    });
+
+    // Send to Facebook Conversions API (server-side)
+    trackPurchase({
+      orderId: order.id?.toString() || order.number?.toString() || '',
+      value: grandTotal,
+      currency: currencyCode || 'BDT',
+      userData: {
+        email: order.billing?.email,
+        phone: order.billing?.phone,
+        firstName: order.billing?.first_name,
+        lastName: order.billing?.last_name,
+        city: order.billing?.city,
+        state: extractStateName(order),
+        zipCode: order.billing?.postcode,
+        country: order.billing?.country,
+        externalId: order.id?.toString(),
+      },
+      items: (order.line_items || []).map((item) => ({
+        id: item.product_id?.toString() || item.id?.toString(),
+        quantity: item.quantity,
+        itemPrice: num(item.price || item.total) / item.quantity,
+      })),
+    }).catch((error) => {
+      console.error('Error tracking purchase with Facebook Conversions API:', error);
     });
 
     setPurchaseTracked(true);

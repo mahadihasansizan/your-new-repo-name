@@ -18,3 +18,6 @@ export const WC_CONSUMER_SECRET = envVars.NEXT_PUBLIC_WC_CONSUMER_SECRET;
 
 // Facebook Pixel ID
 export const FACEBOOK_PIXEL_ID = envVars.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || '915660520804627';
+
+// Facebook Conversions API Access Token (Server-side only)
+export const FACEBOOK_CONVERSIONS_API_TOKEN = envVars.FACEBOOK_CONVERSIONS_API_TOKEN || '';
