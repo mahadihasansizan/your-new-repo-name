@@ -15,3 +15,6 @@ export const WP_API_BASE = WP_PROXY_BASE_URL;
 export const WC_API_BASE = `${WORDPRESS_BASE}/wp-json/wc/v3`;
 export const WC_CONSUMER_KEY = envVars.NEXT_PUBLIC_WC_CONSUMER_KEY;
 export const WC_CONSUMER_SECRET = envVars.NEXT_PUBLIC_WC_CONSUMER_SECRET;
+
+// Facebook Pixel ID
+export const FACEBOOK_PIXEL_ID = envVars.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || '915660520804627';
