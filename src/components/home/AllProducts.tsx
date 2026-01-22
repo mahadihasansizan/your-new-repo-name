@@ -120,8 +120,9 @@ const AllProducts = ({ initialProducts }: AllProductsProps) => {
            Our  <span className="text-gradient">Products </span>
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            We have brought you the best solutions for Bag. Our products will enhance the beauty of your kitchen, and the work will be made smart and easy.
-            </p>
+            A cozy corner of elegance, joy, and moments of style.
+Thoughtfully curated to celebrate beauty, femininity, and the little moments that matter every day.
+ </p>
           </div>
 
           {/* Products Grid */}

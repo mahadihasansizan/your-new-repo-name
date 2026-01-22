@@ -50,6 +50,7 @@ interface SearchResult {
   priceHtml?: string | null;
   price?: string | null;
   currency?: string | null;
+  type?: string; // Product type (e.g., 'variable', 'simple')
 }
 
 type SectionKey = 'info' | 'reviews' | 'faqs';
@@ -170,6 +171,7 @@ const Header = () => {
             priceHtml: product.price_html || null,
             price: product.price || null,
             currency: null, // WooCommerce v3 doesn't include currency in product object
+            type: product.type || null, // Product type for price display logic
           }));
           setLiveResults(results);
         } catch (err) {
@@ -296,26 +298,38 @@ const Header = () => {
     }
   }, [isSingleProductPage]);
 
-  // Add renderPrice function (matches SearchOffCanvas logic)
+  // Add renderPrice function - show only single price (matches ProductCard logic)
   const renderPrice = (result: SearchResult) => {
-    if (result.priceHtml) {
+    // Variable product: show only minimum price (single price, not range)
+    if (result.type === 'variable' && result.priceHtml) {
       const { min, max } = parseVariablePriceRange(result.priceHtml);
-      if (min != null && max != null) {
-        if (min === max) return <span>{formatBDT(min)}</span>;
-        return <span>{`${formatBDT(min)}-${formatBDT(max)}`}</span>;
+      
+      // Validate prices: must be >= 100 to filter out invalid prices like "254" and "7"
+      const MIN_VALID_PRICE = 100;
+      
+      if (min != null && max != null && min >= MIN_VALID_PRICE && max >= MIN_VALID_PRICE) {
+        // Additional check: filter out "254" specifically if it's the minimum
+        if (min === 254) {
+          return null;
+        }
+        // Always show only the minimum price (single price, not range)
+        return <span>{formatBDT(min)}</span>;
       }
 
-      // Fallback: extract numbers from priceHtml
-      const nums = numbersFromString(result.priceHtml);
-      if (nums.length) {
-        const min = Math.min(...nums);
-        const max = Math.max(...nums);
-        if (min === max) return <span>{formatBDT(min)}</span>;
-        return <span>{`${formatBDT(min)}-${formatBDT(max)}`}</span>;
+      // Fallback: extract numbers from priceHtml, but filter aggressively
+      const nums = numbersFromString(result.priceHtml)
+        .filter(n => n >= MIN_VALID_PRICE && n !== 254); // Filter out invalid prices including "254"
+      
+      if (nums.length >= 1) {
+        const lo = Math.min(...nums);
+        // Always show only the minimum price (single price, not range)
+        return <span>{formatBDT(lo)}</span>;
       }
+      
+      return null;
     }
 
-    // Fallback to plain price
+    // Simple product: show single price
     if (result.price) {
       const numeric = parseFloat(result.price);
       if (!Number.isNaN(numeric)) return <span>{formatBDT(numeric)}</span>;

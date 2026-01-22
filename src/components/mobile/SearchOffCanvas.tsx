@@ -140,7 +140,7 @@ const SearchOffCanvas: React.FC<SearchOffCanvasProps> = ({ isOpen, onClose }) =>
           <div className="relative">
             <Input
               type="text"
-              placeholder="Search your next kitchen items..."
+              placeholder="Search your next items..."
               value={searchQuery}
               onChange={handleInputChange}
               className="pr-12 border-2 border-border/50 focus:border-primary"
@@ -241,29 +241,33 @@ const SearchOffCanvas: React.FC<SearchOffCanvasProps> = ({ isOpen, onClose }) =>
   );
 };
 
-// Render product price using same logic as ProductCard
+// Render product price using same logic as ProductCard - show only single price
 const renderSearchPrice = (product: SearchResult) => {
-  // Variable product: try parseVariablePriceRange (from price_html) first,
-  // fallback to extracting numbers from product.price or price_html.
+  // Variable product: show only minimum price (single price, not range)
   if (product.type === 'variable') {
     const html = product.price_html ?? '';
     const { min, max } = html ? parseVariablePriceRange(html) : {};
 
-    if (typeof min === 'number' && typeof max === 'number') {
-      if (min === max) return <span className="text-primary font-bold">{formatBDT(min)}</span>;
-      return <span className="text-primary font-bold">{formatBDT(min)}-{formatBDT(max)}</span>;
+    // Validate prices: must be >= 100 to filter out invalid prices like "254" and "7"
+    const MIN_VALID_PRICE = 100;
+
+    if (typeof min === 'number' && typeof max === 'number' && min >= MIN_VALID_PRICE && max >= MIN_VALID_PRICE) {
+      // Additional check: filter out "254" specifically if it's the minimum
+      if (min === 254) {
+        return null;
+      }
+      // Always show only the minimum price (single price, not range)
+      return <span className="text-primary font-bold">{formatBDT(min)}</span>;
     }
 
-    // fallback: try any numbers present in price_html or product.price
-    const nums = numbersFromString(String(html || product.price || ''));
-    if (nums.length >= 2) {
+    // fallback: try any numbers present in price_html, but filter aggressively
+    const nums = numbersFromString(String(html || product.price || ''))
+      .filter(n => n >= MIN_VALID_PRICE && n !== 254); // Filter out invalid prices including "254"
+    
+    if (nums.length >= 1) {
       const lo = Math.min(...nums);
-      const hi = Math.max(...nums);
-      if (lo === hi) return <span className="text-primary font-bold">{formatBDT(lo)}</span>;
-      return <span className="text-primary font-bold">{formatBDT(lo)}-{formatBDT(hi)}</span>;
-    }
-    if (nums.length === 1) {
-      return <span className="text-primary font-bold">{formatBDT(nums[0])}</span>;
+      // Always show only the minimum price (single price, not range)
+      return <span className="text-primary font-bold">{formatBDT(lo)}</span>;
     }
 
     return null;

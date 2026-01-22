@@ -20,6 +20,7 @@ import {
   getPaymentGateways,
   getStoreContext,
   validateOrderData,
+  proxyRequest,
   type WooShippingRate,
   type WooState,
   type WooStoreContext
@@ -171,7 +172,6 @@ const CheckoutPage = () => {
     phone: '',
     email: '',
     address: '',
-    postcode: '',
     state: '',
     thana: '',
   });
@@ -250,7 +250,7 @@ const CheckoutPage = () => {
         country,
         state: formData.state,
         city: formData.thana || '',
-        postcode: formData.postcode,
+        postcode: '',
         address_1: formData.address,
         address_2: '',
       },
@@ -280,7 +280,7 @@ const CheckoutPage = () => {
     } finally {
       setShippingLoading(false);
     }
-  }, [items, formData.state, formData.postcode, formData.address, formData.thana, storeContext, couponApplied, couponCode]);
+  }, [items, formData.state, formData.address, formData.thana, storeContext, couponApplied, couponCode]);
 
   useEffect(() => {
     refreshShippingRates();
@@ -291,6 +291,149 @@ const CheckoutPage = () => {
     cartStore.closeCart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Track if we've already fetched the address to avoid refetching
+  const addressFetchedRef = useRef<string | number | null>(null);
+
+  // Reset address fetch when customer changes
+  useEffect(() => {
+    if (session?.customerId !== addressFetchedRef.current) {
+      addressFetchedRef.current = null;
+    }
+  }, [session?.customerId]);
+
+  // Auto-fetch customer address when authenticated
+  useEffect(() => {
+    const fetchCustomerAddress = async () => {
+      if (!isAuthenticated || !session?.customerId) return;
+      if (addressFetchedRef.current === session.customerId) return; // Already fetched for this customer
+
+      try {
+        // Fetch customer data
+        const customer = await proxyRequest(
+          `/customers/${session.customerId}`,
+          {},
+          'GET'
+        ) as {
+          first_name?: string;
+          last_name?: string;
+          email?: string;
+          billing?: {
+            first_name?: string;
+            last_name?: string;
+            phone?: string;
+            email?: string;
+            address_1?: string;
+            city?: string;
+            state?: string;
+          };
+        };
+
+        // Use billing address from customer if available
+        const billing = customer.billing || {};
+        const firstName = billing.first_name || customer.first_name || '';
+        const lastName = billing.last_name || customer.last_name || '';
+        const fullName = `${firstName} ${lastName}`.trim() || session.firstName || '';
+        
+        let addressData = {
+          name: fullName,
+          phone: billing.phone || '',
+          email: billing.email || customer.email || session.email || '',
+          address: billing.address_1 || '',
+          thana: billing.city || '',
+          state: billing.state || '',
+        };
+
+        // If address fields are missing, try to fetch from last order
+        if (!addressData.address || !addressData.thana || !addressData.state) {
+          try {
+            const orders = await proxyRequest(
+              `/orders`,
+              {
+                customer: session.customerId,
+                per_page: 1,
+                orderby: 'date',
+                order: 'desc',
+              },
+              'GET'
+            ) as Array<{
+              billing?: {
+                address_1?: string;
+                city?: string;
+                state?: string;
+                phone?: string;
+                email?: string;
+                first_name?: string;
+                last_name?: string;
+              };
+              shipping?: {
+                address_1?: string;
+                city?: string;
+                state?: string;
+              };
+            }>;
+
+            if (orders && orders.length > 0) {
+              const lastOrder = orders[0];
+              const orderBilling = lastOrder.billing || {};
+              const orderShipping = lastOrder.shipping || {};
+              
+              // Use order billing/shipping to fill missing fields
+              if (!addressData.address && orderBilling.address_1) {
+                addressData.address = orderBilling.address_1;
+              }
+              if (!addressData.thana && orderBilling.city) {
+                addressData.thana = orderBilling.city;
+              }
+              if (!addressData.state && orderBilling.state) {
+                addressData.state = orderBilling.state;
+              }
+              
+              // Fallback to shipping if billing is missing
+              if (!addressData.address && orderShipping.address_1) {
+                addressData.address = orderShipping.address_1;
+              }
+              if (!addressData.thana && orderShipping.city) {
+                addressData.thana = orderShipping.city;
+              }
+              if (!addressData.state && orderShipping.state) {
+                addressData.state = orderShipping.state;
+              }
+
+              // Also update phone/email from order if missing
+              if (!addressData.phone && orderBilling.phone) {
+                addressData.phone = orderBilling.phone;
+              }
+              if (!addressData.email && orderBilling.email) {
+                addressData.email = orderBilling.email;
+              }
+            }
+          } catch (orderError) {
+            console.warn('Failed to fetch last order:', orderError);
+            // Continue with customer data only
+          }
+        }
+        
+        setFormData((prev) => {
+          // Only update empty fields to avoid overwriting user input
+          return {
+            name: prev.name || addressData.name,
+            phone: prev.phone || addressData.phone,
+            email: prev.email || addressData.email,
+            address: prev.address || addressData.address,
+            thana: prev.thana || addressData.thana,
+            state: prev.state || addressData.state,
+          };
+        });
+        addressFetchedRef.current = session.customerId;
+      } catch (error) {
+        console.warn('Failed to fetch customer address:', error);
+        addressFetchedRef.current = session.customerId; // Mark as fetched even on error to prevent retries
+      }
+    };
+
+    fetchCustomerAddress();
+  }, [isAuthenticated, session?.customerId, session?.email, session?.firstName]);
 
   // Clear phone exists warning when user logs in
   useEffect(() => {
@@ -456,7 +599,6 @@ const CheckoutPage = () => {
       phone: true,
       email: true,
       address: true,
-      postcode: true,
       state: true,
       thana: true,
     });
@@ -543,7 +685,7 @@ const CheckoutPage = () => {
         city: formData.thana || '',
         state: stateCode,
         country: countryCode,
-        postcode: formData.postcode,
+        postcode: '',
       },
       shipping: {
         first_name: firstName,
@@ -553,7 +695,7 @@ const CheckoutPage = () => {
         city: formData.thana || '',
         state: stateCode,
         country: countryCode,
-        postcode: formData.postcode,
+        postcode: '',
         phone: formData.phone,
       },
       meta_data: [
@@ -712,7 +854,6 @@ const CheckoutPage = () => {
               </div>
               <FloatingField id="thana" label="Thana" value={formData.thana} onChange={(value) => updateField('thana', value)} required error={touched.thana ? errors.thana : undefined} onBlur={() => setTouched((prev) => ({ ...prev, thana: true }))} />
               <FloatingField id="address" label="Address" value={formData.address} onChange={(value) => updateField('address', value)} required error={touched.address ? errors.address : undefined} onBlur={() => setTouched((prev) => ({ ...prev, address: true }))} />
-              <FloatingField id="postcode" label="Postal / ZIP" value={formData.postcode} onChange={(value) => updateField('postcode', value)} />
 
               {!isAuthenticated && (
                 <div className="flex items-center gap-2">
