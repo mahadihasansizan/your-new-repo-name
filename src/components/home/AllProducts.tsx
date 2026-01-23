@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { getProducts, WooProduct } from '@/lib/woocommerce';
 import ProductCard from '@/components/product/ProductCard';
@@ -18,11 +18,21 @@ const AllProducts = ({ initialProducts }: AllProductsProps) => {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(!initialProducts || initialProducts.length === 10);
   const [loadingMore, setLoadingMore] = useState(false);
+  const observerTarget = useRef<HTMLDivElement>(null);
+  const pageRef = useRef(1);
+  const hasMoreRef = useRef(!initialProducts || initialProducts.length === 10);
+  const loadingMoreRef = useRef(false);
+  const loadingRef = useRef(!initialProducts);
 
-  const loadProducts = async (pageNum = 1, append = false) => {
+  const loadProducts = useCallback(async (pageNum = 1, append = false) => {
     try {
-      if (pageNum === 1) setLoading(true);
-      else setLoadingMore(true);
+      if (pageNum === 1) {
+        setLoading(true);
+        loadingRef.current = true;
+      } else {
+        setLoadingMore(true);
+        loadingMoreRef.current = true;
+      }
 
       const params = {
         page: pageNum,
@@ -42,30 +52,86 @@ const AllProducts = ({ initialProducts }: AllProductsProps) => {
 
       // Check if there are more products to load
       setHasMore(newProducts.length === 10);
+      hasMoreRef.current = newProducts.length === 10;
       setPage(pageNum);
+      pageRef.current = pageNum;
     } catch (err) {
       console.error('Error loading products:', err);
       setError('Failed to load products');
     } finally {
       setLoading(false);
       setLoadingMore(false);
+      loadingRef.current = false;
+      loadingMoreRef.current = false;
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (initialProducts && initialProducts.length > 0) {
       setLoading(false);
+      loadingRef.current = false;
       setHasMore(initialProducts.length === 10);
+      hasMoreRef.current = initialProducts.length === 10;
+      pageRef.current = 1;
       return;
     }
     loadProducts(1, false);
   }, [initialProducts]);
 
-  const loadMoreProducts = () => {
-    if (!loadingMore && hasMore) {
-      loadProducts(page + 1, true);
+  // Infinite scroll observer
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMoreRef.current && !loadingMoreRef.current && !loadingRef.current) {
+          const nextPage = pageRef.current + 1;
+          pageRef.current = nextPage;
+          
+          // Load products directly without using the callback
+          (async () => {
+            try {
+              setLoadingMore(true);
+              loadingMoreRef.current = true;
+
+              const params = {
+                page: nextPage,
+                per_page: 10,
+                status: 'publish',
+                orderby: 'date',
+                order: 'desc' as const
+              };
+
+              const newProducts = await getProducts(params);
+              setProducts(prev => [...prev, ...newProducts]);
+              setHasMore(newProducts.length === 10);
+              hasMoreRef.current = newProducts.length === 10;
+              setPage(nextPage);
+            } catch (err) {
+              console.error('Error loading products:', err);
+              setError('Failed to load products');
+            } finally {
+              setLoadingMore(false);
+              loadingMoreRef.current = false;
+            }
+          })();
+        }
+      },
+      {
+        threshold: 0.1,
+        rootMargin: '100px', // Start loading 100px before reaching the bottom
+      }
+    );
+
+    const currentTarget = observerTarget.current;
+    if (currentTarget) {
+      observer.observe(currentTarget);
     }
-  };
+
+    return () => {
+      if (currentTarget) {
+        observer.unobserve(currentTarget);
+      }
+    };
+  }, []); // Empty dependency array - using refs for latest values
 
   // Skeleton component for loading state
   const SkeletonProductCard = () => (
@@ -148,20 +214,20 @@ Thoughtfully curated to celebrate beauty, femininity, and the little moments tha
                 ))}
               </div>
 
-            {/* Load More Button */}
-            {hasMore && (
-              <div className="text-center mb-8">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  onClick={loadMoreProducts}
-                  disabled={loadingMore}
-                  className="px-8 py-4 text-lg border-2 hover:bg-primary hover:text-white hover:border-primary"
-                >
-                  {loadingMore ? 'Loading...' : 'Load More Products'}
-                </Button>
-              </div>
-            )}
+              {/* Infinite scroll sentinel and loading indicator */}
+              {hasMore && (
+                <div ref={observerTarget} className="py-4">
+                  {loadingMore && (
+                    <div className="all-products-grid">
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <div key={`skeleton-more-${index}`} className="w-full">
+                          <SkeletonProductCard />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           ) : (
           <div className="text-center py-12">

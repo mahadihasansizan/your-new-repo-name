@@ -171,7 +171,7 @@ const Header = () => {
             priceHtml: product.price_html || null,
             price: product.price || null,
             currency: null, // WooCommerce v3 doesn't include currency in product object
-            type: product.type || null, // Product type for price display logic
+            type: product.type || undefined, // Product type for price display logic
           }));
           setLiveResults(results);
         } catch (err) {

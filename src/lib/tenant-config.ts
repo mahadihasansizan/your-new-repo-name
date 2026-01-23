@@ -29,8 +29,8 @@ export const getTenantConfig = () => {
   // Site name will be fetched dynamically from API
   const defaultConfig = {
     siteName: getSiteNameSync(), // Use dynamic site name
-    contactEmail: 'info@example.com', // Update with your default email
-    supportEmail: 'support@example.com', // Update with your default support email
+    contactEmail: 'mychicorabd@gmail.com', // Update with your default email
+    supportEmail: 'mychicorabd@gmail.com', // Update with your default support email
     phone: '+880 1835868877',
     facebookUrl: 'https://www.facebook.com',
     instagramUrl: 'https://www.instagram.com',
