@@ -355,8 +355,7 @@ class HPM_Phone_Auth_Addon {
             }
             
             $message = sprintf(
-                '[%s] Your OTP code is: %s. Valid for 10 minutes. Do not share this code.',
-                get_bloginfo('name'),
+                '[Chicora] - Your OTP code is: %s Valid for 10 minutes. Do not share this code.',
                 $otp
             );
             
