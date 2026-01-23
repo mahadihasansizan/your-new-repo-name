@@ -15,6 +15,8 @@ import { Capacitor } from '@capacitor/core';
 import { HeartIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartIconSolid } from '@heroicons/react/24/solid';
 import { toast as sonnerToast } from 'sonner';
+import { getProducts } from '@/lib/woocommerce';
+import ProductCard from '@/components/product/ProductCard';
 
 /* Global declarations */
 declare global {
@@ -574,6 +576,11 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   const [faqOpenIndex, setFaqOpenIndex] = useState(0);
   const [ratingSummary, setRatingSummary] = useState<{ avg: number; count: number }>({ avg: 0, count: 0 });
   const [customLabels, setCustomLabels] = useState<string[]>([]);
+  
+  // Best Selling Products
+  const [bestSellingProducts, setBestSellingProducts] = useState<WooProduct[]>([]);
+  const [loadingBestSelling, setLoadingBestSelling] = useState(false);
+  const bestSellingSliderRef = useRef<HTMLDivElement>(null);
 
   // API: Reviews
   const fetchReviews = useCallback(async () => {
@@ -699,6 +706,31 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   useEffect(() => {
     fetchCustomLabels();
   }, [product.id, fetchCustomLabels]);
+
+  // Fetch Best Selling Products
+  useEffect(() => {
+    const fetchBestSelling = async () => {
+      setLoadingBestSelling(true);
+      try {
+        // Fetch best selling products (excluding current product)
+        const products = await getProducts({
+          per_page: 10,
+          status: 'publish',
+          orderby: 'popularity', // or 'total_sales' if available
+          order: 'desc'
+        });
+        // Filter out current product
+        const filtered = products.filter(p => p.id !== product.id).slice(0, 8);
+        setBestSellingProducts(filtered);
+      } catch (error) {
+        console.error('Failed to fetch best selling products:', error);
+        setBestSellingProducts([]);
+      } finally {
+        setLoadingBestSelling(false);
+      }
+    };
+    fetchBestSelling();
+  }, [product.id]);
   const toggleTab = (k: keyof typeof openTabs) =>
     setOpenTabs(p => ({ ...p, [k]: !p[k] }));
 
@@ -2172,6 +2204,104 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
           </div>
         ) : null}
       </div>
+
+      {/* Best Selling Items Slider Section */}
+      {bestSellingProducts.length > 0 && (
+        <div className="mt-10">
+          <style dangerouslySetInnerHTML={{ __html: `
+            .best-selling-slider::-webkit-scrollbar {
+              display: none;
+            }
+          `}} />
+          <div className="mb-6">
+            <h2 className="text-2xl md:text-3xl font-bold text-center mb-2">
+              Best <span className="text-primary">Selling Items</span>
+            </h2>
+            <p className="text-center text-muted-foreground text-sm">
+              Discover our most popular products
+            </p>
+          </div>
+          
+          {loadingBestSelling ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <span className="h-4 w-4 animate-spin rounded-full border-t-2 border-primary border-neutral-200" />
+                <span>Loading best sellers...</span>
+              </div>
+            </div>
+          ) : (
+            <div className="relative">
+              {/* Slider Container */}
+              <div
+                ref={bestSellingSliderRef}
+                className="best-selling-slider flex gap-4 overflow-x-auto scroll-smooth pb-4"
+                style={{
+                  scrollSnapType: 'x mandatory',
+                  WebkitOverflowScrolling: 'touch',
+                  scrollbarWidth: 'none',
+                  msOverflowStyle: 'none'
+                }}
+              >
+                {bestSellingProducts.map((bestProduct, index) => (
+                  <div
+                    key={bestProduct.id}
+                    className="flex-shrink-0 w-[calc(50%-0.5rem)] md:w-[calc(25%-0.75rem)] lg:w-[calc(20%-0.8rem)]"
+                    style={{ scrollSnapAlign: 'start' }}
+                  >
+                    <ProductCard
+                      product={bestProduct}
+                      priority={index < 4}
+                      className="h-full"
+                    />
+                  </div>
+                ))}
+              </div>
+              
+              {/* Navigation Arrows - Desktop Only */}
+              {bestSellingProducts.length > 4 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (bestSellingSliderRef.current) {
+                        const scrollAmount = bestSellingSliderRef.current.clientWidth * 0.8;
+                        bestSellingSliderRef.current.scrollBy({
+                          left: -scrollAmount,
+                          behavior: 'smooth'
+                        });
+                      }
+                    }}
+                    className="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 bg-white border border-gray-300 rounded-full w-10 h-10 items-center justify-center shadow-lg hover:bg-primary hover:text-white hover:border-primary transition-all z-10"
+                    aria-label="Previous products"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (bestSellingSliderRef.current) {
+                        const scrollAmount = bestSellingSliderRef.current.clientWidth * 0.8;
+                        bestSellingSliderRef.current.scrollBy({
+                          left: scrollAmount,
+                          behavior: 'smooth'
+                        });
+                      }
+                    }}
+                    className="hidden md:flex absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 bg-white border border-gray-300 rounded-full w-10 h-10 items-center justify-center shadow-lg hover:bg-primary hover:text-white hover:border-primary transition-all z-10"
+                    aria-label="Next products"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bottom menu (mobile only - fixed at bottom) */}
       <ProductBottomMenu

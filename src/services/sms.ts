@@ -21,8 +21,8 @@ export async function sendOrderConfirmationSms(opts: {
   }
 
   const message =
-    `[Kitchenhero] প্রিয় গ্রাহক,\n` +
-    `আপনার Kitchenhero অর্ডার কনফার্ম হয়েছে! অর্ডার আইডি: ${opts.orderId} ` +
+    `[mychicora] প্রিয় গ্রাহক,\n` +
+    `আপনার mychicora অর্ডার কনফার্ম হয়েছে! অর্ডার আইডি: ${opts.orderId} ` +
     `টোটাল: ${getCurrencySymbolSync()}${opts.total}\u0964\n` + // \u0964 = Bengali danda "।"
     `Thank you.`;
 
