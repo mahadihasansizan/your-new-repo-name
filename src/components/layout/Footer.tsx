@@ -119,7 +119,7 @@ const Footer = () => {
               />
             </Link>
             <p className="text-muted-foreground text-sm">
-              Best Kitchen Items in Bangladesh
+            A cozy corner of elegance, joy & moments of style.
             </p>
             <div className="space-y-2 text-sm">
               <p className="text-muted-foreground flex items-center">
