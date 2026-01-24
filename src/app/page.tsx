@@ -3,6 +3,7 @@ import { loadHomeData } from '@/ssr/loaders';
 import HeroSection from '@/components/home/HeroSection';
 import BestSellers from '@/components/home/BestSellers';
 import AllProducts from '@/components/home/AllProducts';
+import HomePageTracker from '@/components/home/HomePageTracker';
 import { generateOrganizationSchema, generateWebsiteSchema } from '@/lib/schema-generator';
 import type { Metadata } from 'next';
 import { getSiteUrl } from '@/lib/utils';
@@ -82,6 +83,7 @@ const HomePage = async () => {
   return (
     <>
       <SchemaScripts data={structuredData} />
+      <HomePageTracker />
       <div className="container mx-auto px-4 py-2 text-left">
         <HeroSection />
         <BestSellers initialProducts={bestSellers} />

@@ -12,6 +12,7 @@ import { getSiteName, getContactEmail, getTenantConfig } from '@/lib/tenant-conf
 import { WP_BASE_URL } from '@/lib/config';
 import { useCartStore } from '@/store/cartStore';
 import { trackPurchase } from '@/app/actions/facebook-tracking';
+import { trackPurchase as trackPurchasePixel, generateEventId } from '@/lib/facebook-pixel';
 
 const ORDER_CACHE_KEY = 'kitchenhero-latest-order';
 
@@ -159,7 +160,7 @@ const OrderConfirmationClient = () => {
   }, [currencyCode, order]);
 
   useEffect(() => {
-    if (!order || purchaseTracked) return;
+    if (!order || purchaseTracked || typeof window === 'undefined') return;
     const customerName = [order.billing?.first_name, order.billing?.last_name]
       .filter(Boolean)
       .join(' ')
@@ -186,11 +187,38 @@ const OrderConfirmationClient = () => {
       })),
     });
 
-    // Send to Facebook Conversions API (server-side)
-    trackPurchase({
-      orderId: order.id?.toString() || order.number?.toString() || '',
+    // Generate event ID for deduplication between Pixel and Conversions API
+    const orderId = order.id?.toString() || order.number?.toString() || '';
+    const eventId = generateEventId(`purchase_${orderId}`);
+
+    // Prepare purchase data
+    const contentIds = (order.line_items || []).map((item) => 
+      item.product_id?.toString() || item.id?.toString()
+    );
+    const contents = (order.line_items || []).map((item) => ({
+      id: item.product_id?.toString() || item.id?.toString(),
+      quantity: item.quantity,
+      item_price: num(item.price || item.total) / item.quantity,
+    }));
+    const numItems = (order.line_items || []).reduce((sum, item) => sum + item.quantity, 0);
+
+    // Track via Pixel (client-side) with event ID for deduplication
+    trackPurchasePixel({
       value: grandTotal,
       currency: currencyCode || 'BDT',
+      contentIds: contentIds,
+      contents: contents,
+      numItems: numItems,
+      orderId: orderId,
+      eventID: eventId,
+    });
+
+    // Send to Facebook Conversions API (server-side) with same event ID for deduplication
+    trackPurchase({
+      orderId: orderId,
+      value: grandTotal,
+      currency: currencyCode || 'BDT',
+      eventId: eventId, // Use same event ID for deduplication
       userData: {
         email: order.billing?.email,
         phone: order.billing?.phone,
@@ -202,11 +230,7 @@ const OrderConfirmationClient = () => {
         country: order.billing?.country,
         externalId: order.id?.toString(),
       },
-      items: (order.line_items || []).map((item) => ({
-        id: item.product_id?.toString() || item.id?.toString(),
-        quantity: item.quantity,
-        itemPrice: num(item.price || item.total) / item.quantity,
-      })),
+      items: contents,
     }).catch((error) => {
       console.error('Error tracking purchase with Facebook Conversions API:', error);
     });

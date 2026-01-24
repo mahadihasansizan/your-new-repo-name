@@ -16,6 +16,7 @@ export async function trackPurchase(data: {
   orderId: string;
   value: number;
   currency: string;
+  eventId?: string;
   userData?: {
     email?: string;
     phone?: string;

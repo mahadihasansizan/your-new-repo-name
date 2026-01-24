@@ -32,6 +32,8 @@ import {
   RefreshCw,
   User
 } from 'lucide-react';
+import { trackInitiateCheckout, generateEventId } from '@/lib/facebook-pixel';
+import { trackInitiateCheckout as trackInitiateCheckoutAPI } from '@/app/actions/facebook-tracking';
 
 const FloatingField: React.FC<{
   id: string;
@@ -154,6 +156,8 @@ const CheckoutPage = () => {
     couponApplied,
     couponDiscount,
     couponLoading,
+    initiateCheckoutTracked,
+    setInitiateCheckoutTracked,
   } = cartStore;
 
   const [hydrated, setHydrated] = useState(false);
@@ -291,6 +295,38 @@ const CheckoutPage = () => {
     cartStore.closeCart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Track InitiateCheckout event when checkout page loads
+  useEffect(() => {
+    if (!hydrated || !items.length || initiateCheckoutTracked || typeof window === 'undefined') return;
+
+    const subtotal = getTotalPrice();
+    const contentIds = items.map((item: any) => 
+      item.variationId ? String(item.variationId) : String(item.productId)
+    );
+    const eventId = generateEventId('initiatecheckout');
+
+    // Track via Pixel (client-side)
+    trackInitiateCheckout({
+      value: subtotal,
+      currency: currencyCode || 'BDT',
+      numItems: items.reduce((sum: number, item: any) => sum + item.quantity, 0),
+      contentIds: contentIds,
+      eventID: eventId,
+    });
+
+    // Track via Conversions API (server-side)
+    trackInitiateCheckoutAPI({
+      value: subtotal,
+      currency: currencyCode || 'BDT',
+      numItems: items.reduce((sum: number, item: any) => sum + item.quantity, 0),
+      contentIds: contentIds,
+    }).catch((error) => {
+      console.error('Error tracking InitiateCheckout with Facebook Conversions API:', error);
+    });
+
+    setInitiateCheckoutTracked(true);
+  }, [hydrated, items, getTotalPrice, currencyCode, initiateCheckoutTracked, setInitiateCheckoutTracked]);
 
   // Track if we've already fetched the address to avoid refetching
   const addressFetchedRef = useRef<string | number | null>(null);

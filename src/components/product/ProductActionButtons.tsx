@@ -6,6 +6,8 @@ import { toast as shadcnToast } from '@/components/ui/use-toast';
 import { toast } from 'sonner';
 import { pushDL, GTM_CURRENCY } from '@/lib/gtm';
 import { toWooAttributeTaxonomyKey } from '@/lib/utils';
+import { trackAddToCart, generateEventId } from '@/lib/facebook-pixel';
+import { trackAddToCart as trackAddToCartAPI } from '@/app/actions/facebook-tracking';
 
 interface ProductActionButtonsProps {
   product: WooProduct;
@@ -66,9 +68,37 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
         });
       }
 
-      // Single pixel tracking for add to cart
       // Add to cart (don't open cart sidebar, just show animation)
       addToCart(product, selectedVar ?? undefined, quantity, attrs, false);
+
+      // Facebook Pixel tracking - AddToCart
+      const productId = selectedVar?.id ? String(selectedVar.id) : String(product.id);
+      const productPrice = selectedVar?.price 
+        ? parseFloat(selectedVar.price) 
+        : parseFloat(product.price || product.sale_price || '0');
+      const totalValue = productPrice * quantity;
+      const eventId = generateEventId('addtocart');
+
+      // Track via Pixel (client-side)
+      trackAddToCart({
+        contentIds: [productId],
+        contentName: product.name,
+        value: totalValue,
+        currency: 'BDT',
+        quantity: quantity,
+        eventID: eventId,
+      });
+
+      // Track via Conversions API (server-side)
+      trackAddToCartAPI({
+        value: totalValue,
+        currency: 'BDT',
+        contentId: productId,
+        contentName: product.name,
+        quantity: quantity,
+      }).catch((error) => {
+        console.error('Error tracking AddToCart with Facebook Conversions API:', error);
+      });
 
       // Show success toast for all variants with auto-dismiss after 1 second
       toast.success("Product added to cart", {
@@ -141,6 +171,33 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
         });
 
         addToCart(product, variation ?? undefined, quantity, attrs, false);
+
+        // Facebook Pixel tracking - AddToCart (for Buy Now)
+        const productId = String(variation.id);
+        const productPrice = Number(variation.price || variation.sale_price || 0);
+        const totalValue = productPrice * quantity;
+        const eventId = generateEventId('addtocart_buynow');
+
+        // Track via Pixel (client-side)
+        trackAddToCart({
+          contentIds: [productId],
+          contentName: product.name,
+          value: totalValue,
+          currency: 'BDT',
+          quantity: quantity,
+          eventID: eventId,
+        });
+
+        // Track via Conversions API (server-side)
+        trackAddToCartAPI({
+          value: totalValue,
+          currency: 'BDT',
+          contentId: productId,
+          contentName: product.name,
+          quantity: quantity,
+        }).catch((error) => {
+          console.error('Error tracking AddToCart (Buy Now) with Facebook Conversions API:', error);
+        });
       } else {
         // Simple product
         const item = {
@@ -162,6 +219,33 @@ const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
         });
 
         addToCart(product, undefined, quantity, undefined, false);
+
+        // Facebook Pixel tracking - AddToCart (for Buy Now - Simple Product)
+        const productId = String(product.id);
+        const productPrice = Number(product.price || product.sale_price || 0);
+        const totalValue = productPrice * quantity;
+        const eventId = generateEventId('addtocart_buynow');
+
+        // Track via Pixel (client-side)
+        trackAddToCart({
+          contentIds: [productId],
+          contentName: product.name,
+          value: totalValue,
+          currency: 'BDT',
+          quantity: quantity,
+          eventID: eventId,
+        });
+
+        // Track via Conversions API (server-side)
+        trackAddToCartAPI({
+          value: totalValue,
+          currency: 'BDT',
+          contentId: productId,
+          contentName: product.name,
+          quantity: quantity,
+        }).catch((error) => {
+          console.error('Error tracking AddToCart (Buy Now) with Facebook Conversions API:', error);
+        });
       }
 
       // Skip cart opening for buy now

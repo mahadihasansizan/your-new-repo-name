@@ -17,6 +17,8 @@ import { HeartIcon as HeartIconSolid } from '@heroicons/react/24/solid';
 import { toast as sonnerToast } from 'sonner';
 import { getProducts } from '@/lib/woocommerce';
 import ProductCard from '@/components/product/ProductCard';
+import { trackViewContent, generateEventId } from '@/lib/facebook-pixel';
+import { trackViewContent as trackViewContentAPI } from '@/app/actions/facebook-tracking';
 
 /* Global declarations */
 declare global {
@@ -67,6 +69,36 @@ const ProductCollectionLayout = memo(({ product }: { product: WooProduct }) => {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Track ViewContent event for Facebook Pixel
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    
+    const productPrice = parseFloat(product.price || product.sale_price || '0');
+    const productCategory = product.categories?.[0]?.name || '';
+    const eventId = generateEventId('viewcontent');
+    
+    // Track via Pixel (client-side)
+    trackViewContent({
+      contentIds: [String(product.id)],
+      contentName: product.name,
+      contentCategory: productCategory,
+      value: productPrice,
+      currency: 'BDT',
+      eventID: eventId,
+    });
+
+    // Track via Conversions API (server-side) for better accuracy
+    trackViewContentAPI({
+      contentId: String(product.id),
+      contentName: product.name,
+      contentCategory: productCategory,
+      value: productPrice,
+      currency: 'BDT',
+    }).catch((error) => {
+      console.error('Error tracking ViewContent with Facebook Conversions API:', error);
+    });
+  }, [isMounted, product.id, product.name, product.price, product.sale_price, product.categories]);
 
   const handleWishlistToggle = (e: React.MouseEvent) => {
     e.preventDefault();

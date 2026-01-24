@@ -192,6 +192,7 @@ export async function sendPurchaseEvent(data: {
   orderId: string;
   value: number;
   currency: string;
+  eventId?: string;
   userData?: FacebookEventData['userData'];
   items?: Array<{
     id: string;
@@ -201,7 +202,7 @@ export async function sendPurchaseEvent(data: {
 }): Promise<{ success: boolean; error?: string }> {
   return sendFacebookConversionEvent({
     eventName: 'Purchase',
-    eventId: `purchase_${data.orderId}_${Date.now()}`,
+    eventId: data.eventId || `purchase_${data.orderId}_${Date.now()}`,
     userData: data.userData,
     customData: {
       currency: data.currency,

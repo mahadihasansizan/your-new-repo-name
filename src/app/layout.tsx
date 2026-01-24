@@ -78,9 +78,9 @@ export default function RootLayout({
               t.src=v;s=b.getElementsByTagName(e)[0];
               s.parentNode.insertBefore(t,s)}(window, document,'script',
               'https://connect.facebook.net/en_US/fbevents.js');
-              fbq('init', '915660520804627');
+              fbq('init', '${FACEBOOK_PIXEL_ID}');
               fbq('track', 'PageView');
-            `,
+            `.replace(/\$\{FACEBOOK_PIXEL_ID\}/g, FACEBOOK_PIXEL_ID),
           }}
         />
         <noscript>
@@ -88,7 +88,7 @@ export default function RootLayout({
             height="1"
             width="1"
             style={{ display: 'none' }}
-            src="https://www.facebook.com/tr?id=915660520804627&ev=PageView&noscript=1"
+            src={`https://www.facebook.com/tr?id=${FACEBOOK_PIXEL_ID}&ev=PageView&noscript=1`}
             alt=""
           />
         </noscript>
