@@ -344,10 +344,18 @@ const CheckoutPage = () => {
       if (!isAuthenticated || !session?.customerId) return;
       if (addressFetchedRef.current === session.customerId) return; // Already fetched for this customer
 
+      // Validate customerId is a valid number
+      const customerId = Number(session.customerId);
+      if (!customerId || isNaN(customerId) || customerId <= 0) {
+        console.warn('Invalid customer ID:', session.customerId);
+        addressFetchedRef.current = session.customerId; // Mark as fetched to prevent retries
+        return;
+      }
+
       try {
         // Fetch customer data
         const customer = await proxyRequest(
-          `/customers/${session.customerId}`,
+          `/customers/${customerId}`,
           {},
           'GET'
         ) as {
@@ -386,7 +394,7 @@ const CheckoutPage = () => {
             const orders = await proxyRequest(
               `/orders`,
               {
-                customer: session.customerId,
+                customer: customerId,
                 per_page: 1,
                 orderby: 'date',
                 order: 'desc',
@@ -462,8 +470,66 @@ const CheckoutPage = () => {
           };
         });
         addressFetchedRef.current = session.customerId;
-      } catch (error) {
-        console.warn('Failed to fetch customer address:', error);
+      } catch (error: any) {
+        // Handle 404 errors (customer not found) gracefully
+        const isNotFoundError = error?.message?.includes('404') || 
+                                error?.message?.includes('wc_user_invalid_id') ||
+                                error?.message?.includes('Invalid user ID');
+        
+        if (isNotFoundError) {
+          // Customer doesn't exist in WooCommerce, try to fetch from orders instead
+          console.log('Customer not found in WooCommerce, trying to fetch from orders...');
+          try {
+            const orders = await proxyRequest(
+              `/orders`,
+              {
+                customer: customerId,
+                per_page: 1,
+                orderby: 'date',
+                order: 'desc',
+              },
+              'GET'
+            ) as Array<{
+              billing?: {
+                address_1?: string;
+                city?: string;
+                state?: string;
+                phone?: string;
+                email?: string;
+                first_name?: string;
+                last_name?: string;
+              };
+              shipping?: {
+                address_1?: string;
+                city?: string;
+                state?: string;
+              };
+            }>;
+
+            if (orders && orders.length > 0) {
+              const lastOrder = orders[0];
+              const orderBilling = lastOrder.billing || {};
+              
+              setFormData((prev) => {
+                return {
+                  name: prev.name || [orderBilling.first_name, orderBilling.last_name].filter(Boolean).join(' ').trim(),
+                  phone: prev.phone || orderBilling.phone || '',
+                  email: prev.email || orderBilling.email || session.email || '',
+                  address: prev.address || orderBilling.address_1 || '',
+                  thana: prev.thana || orderBilling.city || '',
+                  state: prev.state || orderBilling.state || '',
+                };
+              });
+            }
+          } catch (orderError) {
+            // Silently fail - user can manually enter address
+            console.log('Could not fetch address from orders either');
+          }
+        } else {
+          // Other errors - log but don't show to user
+          console.warn('Failed to fetch customer address:', error);
+        }
+        
         addressFetchedRef.current = session.customerId; // Mark as fetched even on error to prevent retries
       }
     };
